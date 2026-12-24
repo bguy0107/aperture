@@ -80,6 +80,8 @@ function makeCtx(
     activeCharSystemId: null,
     locatedChars: locatedChars.map((c) => ({ ...c, systemId: 30000001 })),
     setPickedCharId: vi.fn(),
+    followedChar: null,
+    setFollowedCharId: vi.fn(),
   };
 }
 

@@ -175,7 +175,11 @@ describe('WatchedConnectionSoundBridge', () => {
             blackout={{ active: false, since: null, cleared: false }}
             viewerUserId={ME}
           >
-            <MapActiveCharProvider viewerCharacters={[{ id: ME, name: 'Me' }]} mainCharacterId={ME}>
+            <MapActiveCharProvider
+              mapId={String(MAP_ID)}
+              viewerCharacters={[{ id: ME, name: 'Me' }]}
+              mainCharacterId={ME}
+            >
               <WatchedConnectionSoundBridge
                 mapId={mapId}
                 systems={SYSTEMS}

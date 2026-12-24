@@ -66,6 +66,8 @@ describe('RoutePlannerModule — path waypoints', () => {
       activeCharSystemId: 1,
       locatedChars: [ALPHA, BRAVO],
       setPickedCharId: vi.fn(),
+      followedChar: null,
+      setFollowedCharId: vi.fn(),
     });
     container = document.createElement('div');
     document.body.append(container);

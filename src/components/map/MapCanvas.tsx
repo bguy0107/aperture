@@ -150,6 +150,8 @@ import { AddSystemDialog } from './AddSystemDialog';
 import { ConnectionEdge, type ConnectionEdgeData } from './ConnectionEdge';
 import { MapPresenceProvider } from './MapPresenceContext';
 import { MapActiveCharProvider, useMapActiveChar } from './MapActiveCharContext';
+import { FollowCharacterBridge } from './FollowCharacterBridge';
+import { FollowCharacterButton } from './FollowCharacterButton';
 import { MapSignatureIndicatorProvider } from './MapSignatureIndicatorContext';
 import { SignaturePasteHotkey } from './SignaturePasteHotkey';
 import { TransitSignaturePrompt } from './TransitSignaturePrompt';
@@ -1385,6 +1387,19 @@ export function MapCanvas({
     setSelectedSystemIds(new Set());
   }, []);
 
+  const onFollowSystem = useCallback((mapSystemId: string) => {
+    setSelected({ kind: 'system', id: mapSystemId });
+    setSelectedSystemIds(new Set([mapSystemId]));
+  }, []);
+
+  // Gestures and prompts built on the current selection, which following a pilot
+  // must not replace underneath the viewer.
+  const isCanvasBusy = () =>
+    boxSelecting.current ||
+    subchainPreview !== null ||
+    disconnectedPreview !== null ||
+    (flowInstance.current?.getNodes().some((n) => n.dragging) ?? false);
+
   // Right-click handlers. Each suppresses the native browser menu and stores the
   // cursor point + target; selection is intentionally left untouched.
   const onNodeContextMenu = useCallback((event: React.MouseEvent, node: Node) => {
@@ -2293,13 +2308,22 @@ export function MapCanvas({
       blackout={blackout}
       viewerUserId={viewerUserId}
     >
-      <MapActiveCharProvider viewerCharacters={viewerCharacters} mainCharacterId={mainCharacterId}>
+      <MapActiveCharProvider
+        mapId={data.map.id}
+        viewerCharacters={viewerCharacters}
+        mainCharacterId={mainCharacterId}
+      >
         <MapTravelProvider>
           <MapUnderglowProvider>
             <MapSignatureIndicatorProvider
               signatures={viewData.signatures}
               prefs={signatureIndicators}
             >
+              <FollowCharacterBridge
+                systems={viewData.systems}
+                isCanvasBusy={isCanvasBusy}
+                onFollow={onFollowSystem}
+              />
               {travelAnimation && (
                 <TravelBridge systems={viewData.systems} connections={viewData.connections} />
               )}
@@ -2366,6 +2390,7 @@ export function MapCanvas({
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <ActiveCharSelector />
+                    <FollowCharacterButton />
                     <PilotRosterButton
                       viewData={viewData}
                       pilotsHidden={blackout.active && !blackout.cleared}

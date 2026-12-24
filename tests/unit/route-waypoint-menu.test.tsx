@@ -26,6 +26,8 @@ function setChars(locatedChars: (typeof ALPHA)[], activeCharId: number | null) {
     activeCharSystemId: null,
     locatedChars,
     setPickedCharId: vi.fn(),
+    followedChar: null,
+    setFollowedCharId: vi.fn(),
   });
 }
 

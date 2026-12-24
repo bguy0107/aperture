@@ -116,6 +116,7 @@ describe('PresenceSoundBridge', () => {
             viewerUserId={ME}
           >
             <MapActiveCharProvider
+              mapId={String(MAP_ID)}
               viewerCharacters={[{ id: ME, name: 'Me' }]}
               mainCharacterId={ME}
             >
