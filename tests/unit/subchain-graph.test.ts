@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { computeDisconnected, computeSubchain, hopsFromHome, neighborsOf } from '@/lib/map/subchainGraph';
+import {
+  computeDisconnected,
+  computeSubchain,
+  homeBranch,
+  hopsFromHome,
+  neighborsOf,
+} from '@/lib/map/subchainGraph';
 
 /** Helper: build the system + connection refs from a compact edge list. */
 function graph(edges: Array<[string, string]>) {
@@ -243,5 +249,55 @@ describe('neighborsOf', () => {
 
   it('returns empty for an isolated system', () => {
     expect(neighborsOf([{ source: 'A', target: 'B' }], 'Z')).toEqual([]);
+  });
+});
+
+describe('homeBranch', () => {
+  const branch = (
+    edges: Array<[string, string]>,
+    systemId: string,
+    { homeId = '1' as string | null, tags = {} as Record<string, string> } = {},
+  ) => {
+    const g = graph(edges);
+    const systems = g.systems.map((s) => ({ ...s, tag: tags[s.id] ?? null }));
+    return sorted(homeBranch({ ...g, systems, homeId, systemId }));
+  };
+  // Home 1, with chains 2-4-5 and 3-6.
+  const edges: Array<[string, string]> = [
+    ['1', '2'],
+    ['1', '3'],
+    ['4', '2'],
+    ['4', '5'],
+    ['3', '6'],
+  ];
+
+  it('is the same branch from any system in it, without the Home', () => {
+    for (const id of ['2', '4', '5']) expect(branch(edges, id)).toEqual(['2', '4', '5']);
+    expect(branch(edges, '6')).toEqual(['3', '6']);
+  });
+
+  it('keeps the Home on its own', () => {
+    expect(branch(edges, '1')).toEqual(['1']);
+  });
+
+  it('splits a loop at the nearer branch', () => {
+    expect(branch([...edges, ['5', '6']], '2')).toEqual(['2', '4', '5']);
+  });
+
+  it('settles a tie by positional tag, then by the oldest branch', () => {
+    const loop: Array<[string, string]> = [...edges, ['4', '3']];
+    expect(branch(loop, '4', { tags: { '2': '1', '3': '2', '4': '21' } })).toEqual([
+      '3',
+      '4',
+      '5',
+      '6',
+    ]);
+    expect(branch(loop, '4', { tags: { '2': 'A', '3': 'B', '4': 'C' } })).toEqual(['2', '4', '5']);
+  });
+
+  it('falls back to everything connected without a reachable Home', () => {
+    expect(branch(edges, '6', { homeId: null })).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(branch([...edges, ['8', '9']], '8')).toEqual(['8', '9']);
+    expect(branch(edges, '99')).toEqual([]);
   });
 });

@@ -35,6 +35,7 @@ export type AuditEventCategory =
   | 'connection'
   | 'signature'
   | 'note'
+  | 'pilot'
   | 'map'
   | 'access';
 
@@ -96,6 +97,7 @@ const DESTRUCTIVE_KINDS: ReadonlySet<MapEventKind> = new Set([
   'connection.delete',
   'signature.delete',
   'note.deleted',
+  'pilot.removed',
   'map.delete',
   'map.purge',
   'access.revoked',
@@ -353,6 +355,7 @@ async function resolveNames(payloads: unknown[], hideActors: boolean): Promise<R
         addId(mapSystemIds, ev.leadsToMapSystemId);
         break;
       case 'signature.delete':
+      case 'pilot.added':
         addId(mapSystemIds, ev.mapSystemId);
         break;
       case 'connection.create':
@@ -434,6 +437,7 @@ function buildContext(
       targetSystemName = nameOf(ev.leadsToMapSystemId);
       break;
     case 'signature.delete':
+    case 'pilot.added':
       systemName = nameOf(ev.mapSystemId);
       break;
     case 'connection.create':
@@ -514,6 +518,7 @@ export async function auditActorSummary(
     connection: 0,
     signature: 0,
     note: 0,
+    pilot: 0,
     map: 0,
     access: 0,
   };

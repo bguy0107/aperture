@@ -46,6 +46,23 @@ BFS hop distance from `args.homeId` to every reachable system, over the undirect
 
 ---
 
+### homeBranch(args): Set<string>
+The systems sharing `args.systemId`'s chain, where a chain is one branch off the Home: a system connected straight to it plus everything nearer to that branch than to any other. Scope-agnostic.
+
+- A system equally near two branches (a loop) goes to the one whose numeric tag is the longest prefix of its own tag, else to the branch with the lowest id.
+- The Home forms a chain alone.
+- With no Home, or no path to it, the chain is everything connected to `args.systemId`.
+
+**Parameters:**
+- `args.systems` — visible systems (`{ id, tag }`).
+- `args.connections` — edges (`{ source, target }`); treated as undirected.
+- `args.homeId` — the Home system, or `null`.
+- `args.systemId` — the system whose chain is wanted.
+
+**Returns:** Set of `ap_map_system.id`s, `systemId` included. Empty when `systemId` isn't in `systems`.
+
+---
+
 ### neighborsOf(connections, systemId): string[]
 Direct neighbours of `systemId`, deduplicated and order-stable by first appearance in `connections`. Powers the no-Home fallback submenu (pick which neighbour to keep).
 

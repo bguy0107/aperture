@@ -18,7 +18,7 @@ export class TooManyNamesError extends Error {}
 // one oversized entry fails the whole batch.
 const IDS_CHUNK = 500;
 const MAX_NAME_LENGTH = 100;
-const MAX_NAMES = 5000;
+const MAX_NAMES = 1000;
 
 /**
  * Resolve a pasted chat member list, one name per line, to pilots. Matching is

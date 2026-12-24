@@ -1,28 +1,47 @@
 ## PilotLookup
 
-**Purpose:** Turns a pasted Local member list into a list of pilots ranked by danger, each with a link to their zKillboard profile.
+**Purpose:** Lists the pilots reported in the selected system's chain, ranked by danger, each with a link to their zKillboard profile. The list is stored on the map and shared by everyone viewing it.
 **File:** `src/components/sidebar/PilotLookup.tsx`
 
+### Props
+
+| Prop | Type | Required | Description |
+|---|---|---|---|
+| mapId | string | yes | Map the pilots belong to |
+| system | MapSystemNode \| null | yes | Selected system; pilots are added to it and its chain decides what is listed |
+| systems | MapSystemNode[] | yes | Every system on the map |
+| connections | MapConnectionEdge[] | yes | Every connection on the map |
+| homeMapSystemId | string \| null | yes | The map's Home, which chains branch from |
+| pilots | MapPilot[] | yes | Every pilot reported on the map |
+| onPilotEvents | (payloads: MapEventPayload[]) => void | yes | Applies the events an add or clear committed |
+
 ### Renders
-A labelled paste field with **Look up** and **Clear** buttons, then the pilot count, a list of pilots each with a `zKill` link button colored by danger, and any pasted names that match no character.
+A **Pilots In This Chain** paste field with **Add** and **Clear** buttons, then the pilot count, a list of pilots each with a `zKill` link button colored by danger, and any names from this viewer's latest paste that match no character.
 
 ### Behaviour & Interactions
-- Pasting looks the list up at once, leaves the field empty, and drops focus from it, so a followed character's jumps are not held off by it.
-- Typed text is looked up with the **Look up** button, which also empties the field. A failed lookup puts its names back if the field is still empty.
-- Each lookup adds to the list: a pilot or unmatched name already there is not repeated, and a pilot's rating is refreshed.
-- **Clear** empties the field, the pilots and the unmatched names, and discards lookups in flight.
+- A chain is one branch off the Home (`homeBranch`). The Home has a list of its own. Without a Home, or with no path to it, the chain is everything connected to the selected system.
+- Each pilot belongs to the system they were reported in and is listed in every system of the chain that system is in at the moment, so lists join or split with the chains.
+- With no system selected the field is disabled and nothing is listed.
+- Pasting adds the list at once, leaves the field empty, and drops focus from it, so a followed character's jumps are not held off by it.
+- Typed text is added with the **Add** button, which also empties the field. A failed add puts its names back if the field is still empty.
+- A pilot reported more than once in a chain is listed once.
+- **Clear** empties the field and removes the chain's pilots for everyone; other chains keep theirs. It is disabled while an add is in flight.
 - The field shrinks to one line while results are shown, and expands again on focus.
-- Names show as soon as they resolve; danger ratings follow in batches, and the list re-sorts as each batch lands.
-- Order is most dangerous to most snuggly, then pilots without a rating, then pilots with no zKillboard record. Ties keep the order they were added in.
+- Each viewer fetches danger ratings for the pilots they are shown, in batches, and the list re-sorts as each batch lands. Ratings already fetched are kept across chains.
+- Order is most dangerous to most snuggly, then pilots without a rating, then pilots with no zKillboard record. Ties keep the order they were reported in.
 - The button color runs from red (dangerous) through yellow to green (snuggly) and is neutral without a rating. Its tooltip and accessible name give the percentages.
-- Rating stops early when zKillboard rate-limits the server or a request fails, and covers only the first `PILOT_DANGER_MAX` pilots of a paste; the count line says how many are not rated.
+- Rating stops when zKillboard rate-limits the server or a request fails, and starts again when this viewer adds pilots or newly listed pilots need a rating. It covers the newest `PILOT_DANGER_MAX` pilots of the chain; the count line says how many are not rated.
 - Links open in a new tab.
-- The list lives in component state: it survives selecting another system and is lost on reload or when the panel unmounts.
 
 ### Emits / Calls
-- `lookUpPilotsOnServer` (`@/lib/pilots/client`) — failures are toasted there.
+- `addPilotsOnServer`, `removePilotsOnServer` (`@/lib/map/client`) — failures are toasted there.
+- `onPilotEvents(payloads)` — after a successful add or clear.
 - `fetchPilotDangerOnServer` (`@/lib/pilots/client`), one batch at a time.
 - `zkillboardCharacterUrl` (`@/lib/integrations/links`).
 
+### Depends On
+- `homeBranch` (`@/lib/map/subchainGraph`).
+
 ### Local State
-- `text`, `result: PilotLookupResult`, `danger` (rating by character id), `lookups` and `ratings` (requests in flight).
+- `text`, `adding` (adds in flight), `clearing`, `unmatched` (names from the latest add that match no character, and its system).
+- Danger ratings by character id, the ids that got none, and where rating is paused.

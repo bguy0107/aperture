@@ -2,15 +2,17 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PilotLookup } from '@/components/sidebar/PilotLookup';
+import type { MapConnectionEdge, MapPilot, MapSystemNode } from '@/types';
 import { resolvePilotList, TooManyNamesError } from '@/lib/pilots/resolvePilots';
 
-const mocks = vi.hoisted(() => ({ esiCall: vi.fn(), lookUp: vi.fn(), danger: vi.fn() }));
+const mocks = vi.hoisted(() => ({ esiCall: vi.fn(), add: vi.fn(), remove: vi.fn(), danger: vi.fn() }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/esi/client', () => ({ esiCall: mocks.esiCall }));
-vi.mock('@/lib/pilots/client', () => ({
-  lookUpPilotsOnServer: mocks.lookUp,
-  fetchPilotDangerOnServer: mocks.danger,
+vi.mock('@/lib/map/client', () => ({
+  addPilotsOnServer: mocks.add,
+  removePilotsOnServer: mocks.remove,
 }));
+vi.mock('@/lib/pilots/client', () => ({ fetchPilotDangerOnServer: mocks.danger }));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -51,20 +53,20 @@ describe('resolvePilotList', () => {
     const names = (n: number) => Array.from({ length: n }, (_, i) => `Pilot ${i}`).join('\n');
     await resolvePilotList(names(501));
     expect(mocks.esiCall.mock.calls.map((c) => c[1].body.length)).toEqual([500, 1]);
-    await expect(resolvePilotList(names(5001))).rejects.toBeInstanceOf(TooManyNamesError);
+    await expect(resolvePilotList(names(1001))).rejects.toBeInstanceOf(TooManyNamesError);
   });
 });
 
 describe('PilotLookup', () => {
   let container: HTMLDivElement;
   let root: Root;
+  const onPilotEvents = vi.fn();
 
-  beforeEach(async () => {
+  beforeEach(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     container = document.createElement('div');
     document.body.append(container);
     root = createRoot(container);
-    await act(async () => root.render(<PilotLookup />));
   });
 
   afterEach(async () => {
@@ -72,7 +74,45 @@ describe('PilotLookup', () => {
     container.remove();
   });
 
+  // Home is 1, with the chains 2-4 and 3.
+  const systems = ['1', '2', '3', '4'].map((id) => ({ id, tag: null }) as MapSystemNode);
+  const connections = [
+    ['1', '2'],
+    ['1', '3'],
+    ['2', '4'],
+  ].map(([source, target]) => ({ source, target }) as MapConnectionEdge);
+
+  async function show(selected: string | null, pilots: MapPilot[] = []) {
+    await act(async () =>
+      root.render(
+        <PilotLookup
+          mapId="7"
+          system={systems.find((s) => s.id === selected) ?? null}
+          systems={systems}
+          connections={connections}
+          homeMapSystemId="1"
+          pilots={pilots}
+          onPilotEvents={onPilotEvents}
+        />,
+      ),
+    );
+  }
+
+  const pilot = (characterId: number, mapSystemId = '2'): MapPilot => ({
+    id: `${mapSystemId}${characterId}`,
+    mapSystemId,
+    characterId,
+    name: `P${characterId}`,
+  });
+  const pilots = (n: number) => Array.from({ length: n }, (_, i) => pilot(i + 1));
+  const added = (notFound: string[] = []) => ({ ok: true, data: { payloads: ['event'], notFound } });
+
   const field = () => container.querySelector('textarea')!;
+  const button = (label: string) =>
+    [...container.querySelectorAll('button')].find((b) => b.textContent === label)!;
+  const order = () => [...container.querySelectorAll('li > span')].map((e) => e.textContent);
+  const link = (name: string) =>
+    [...container.querySelectorAll('a')].find((a) => a.getAttribute('aria-label')!.startsWith(name))!;
 
   async function paste(text: string) {
     const event = new Event('paste', { bubbles: true, cancelable: true });
@@ -80,70 +120,74 @@ describe('PilotLookup', () => {
     await act(async () => void field().dispatchEvent(event));
   }
 
-  it('looks up a paste at once, links each pilot, and releases focus', async () => {
-    mocks.lookUp.mockResolvedValue({
-      ok: true,
-      data: { pilots: [{ characterId: 42, name: 'Bob Smith' }], notFound: ['Nobody'] },
-    });
+  it('adds a paste to the selected system at once, empties the field and releases focus', async () => {
+    mocks.add.mockResolvedValue(added(['Nobody']));
+    await show('2');
     field().focus();
     await paste('Bob Smith\nNobody');
-    expect(mocks.lookUp).toHaveBeenCalledWith('Bob Smith\nNobody');
-    expect(container.querySelector('a')!.href).toBe('https://zkillboard.com/character/42/');
-    expect(container.textContent).toContain('Not found: Nobody');
-    expect(document.activeElement).not.toBe(field());
-  });
-
-  const button = (label: string) =>
-    [...container.querySelectorAll('button')].find((b) => b.textContent === label)!;
-  const found = (...ids: number[]) => ({
-    ok: true,
-    data: { pilots: ids.map((id) => ({ characterId: id, name: `P${id}` })), notFound: [] },
-  });
-
-  it('empties the field and adds each paste to the list, re-ranked, until cleared', async () => {
-    mocks.lookUp.mockResolvedValueOnce(found(1, 2)).mockResolvedValueOnce(found(2, 3));
-    mocks.danger.mockImplementation(async (ids: number[]) => ({
-      ok: true,
-      data: { danger: Object.fromEntries(ids.map((id) => [id, id * 10])), rateLimited: false },
-    }));
-    await paste('first');
+    expect(mocks.add).toHaveBeenCalledWith({
+      mapId: '7',
+      mapSystemId: '2',
+      text: 'Bob Smith\nNobody',
+    });
+    expect(onPilotEvents).toHaveBeenCalledWith(['event']);
     expect(field().value).toBe('');
-    expect(order()).toEqual(['P2', 'P1']);
-    await paste('second');
-    expect(order()).toEqual(['P3', 'P2', 'P1']);
-    await act(async () => button('Clear').click());
-    expect(order()).toEqual([]);
+    expect(document.activeElement).not.toBe(field());
+    expect(container.textContent).toContain('Not found: Nobody');
+    await show('3');
+    expect(container.textContent).not.toContain('Nobody');
   });
 
-  it('drops a reply that arrives after a clear', async () => {
-    let reply!: (value: unknown) => void;
-    mocks.lookUp.mockReturnValue(new Promise((resolve) => (reply = resolve)));
+  it('lists each pilot once across their own chain, and nowhere else', async () => {
+    const all = [pilot(5, '2'), pilot(5, '4'), pilot(6, '3'), pilot(7, '1')];
+    await show('2', all);
+    expect(order()).toEqual(['P5']);
+    expect(link('P5 ').href).toBe('https://zkillboard.com/character/5/');
+    await show('4', all);
+    expect(order()).toEqual(['P5']);
+    await show('3', all);
+    expect(order()).toEqual(['P6']);
+    await show('1', all);
+    expect(order()).toEqual(['P7']);
+  });
+
+  it('clears every row of the chain and leaves the others', async () => {
+    mocks.remove.mockResolvedValue({ ok: true, data: ['gone'] });
+    await show('4', [pilot(5, '2'), pilot(5, '4'), pilot(6, '3')]);
+    await act(async () => button('Clear').click());
+    expect(mocks.remove).toHaveBeenCalledWith({ mapId: '7', pilotIds: ['25', '45'] });
+    expect(onPilotEvents).toHaveBeenCalledWith(['gone']);
+  });
+
+  it('holds off a clear while an add is in flight', async () => {
+    mocks.add.mockReturnValue(new Promise(() => {}));
+    await show('2', [pilot(1)]);
     await paste('x');
-    await act(async () => button('Clear').click());
-    await act(async () => reply(found(1)));
-    expect(order()).toEqual([]);
-    expect(button('Look up')).toBeDefined();
+    expect(button('Adding…')).toBeDefined();
+    expect(button('Clear').disabled).toBe(true);
   });
 
-  it('gives the names back when a lookup fails', async () => {
-    mocks.lookUp.mockResolvedValue({ ok: false, error: 'down' });
+  it('takes no names without a selected system', async () => {
+    await show(null, [pilot(1)]);
+    expect(field().disabled).toBe(true);
+    expect(order()).toEqual([]);
+  });
+
+  it('gives the names back when an add fails', async () => {
+    mocks.add.mockResolvedValue({ ok: false, error: 'down' });
+    await show('2');
     await paste('Bob Smith');
     expect(field().value).toBe('Bob Smith');
+    expect(onPilotEvents).not.toHaveBeenCalled();
   });
 
-  const pilots = (n: number) =>
-    Array.from({ length: n }, (_, i) => ({ characterId: i + 1, name: `P${i + 1}` }));
-  const order = () => [...container.querySelectorAll('li > span')].map((e) => e.textContent);
-  const link = (name: string) =>
-    [...container.querySelectorAll('a')].find((a) => a.getAttribute('aria-label')!.startsWith(name))!;
-
   it('ranks most dangerous first and colors the links red to green', async () => {
-    mocks.lookUp.mockResolvedValue({ ok: true, data: { pilots: pilots(5), notFound: [] } });
     mocks.danger.mockResolvedValue({
       ok: true,
       data: { danger: { 1: null, 2: 0, 3: 100, 5: 40 }, rateLimited: false },
     });
-    await paste('x');
+    await show('2', pilots(5));
+    expect(mocks.danger).toHaveBeenCalledTimes(1);
     expect(order()).toEqual(['P3', 'P5', 'P2', 'P4', 'P1']);
     expect(container.textContent).toContain('5 pilots, 1 not rated');
     expect(link('P3 ').style.color).toBe('rgb(240, 66, 66)');
@@ -152,13 +196,18 @@ describe('PilotLookup', () => {
     expect(link('P5 ').title).toBe('40% dangerous, 60% snuggly');
   });
 
-  it('rates in batches and stops once zKillboard rate-limits', async () => {
-    mocks.lookUp.mockResolvedValue({ ok: true, data: { pilots: pilots(25), notFound: [] } });
-    mocks.danger
-      .mockResolvedValueOnce({ ok: true, data: { danger: { 1: 5 }, rateLimited: false } })
-      .mockResolvedValueOnce({ ok: true, data: { danger: {}, rateLimited: true } });
-    await paste('x');
+  it('rates in batches, stops once zKillboard rate-limits, and rates later arrivals', async () => {
+    const rate = (limited: boolean) => async (ids: number[]) => ({
+      ok: true,
+      data: { danger: Object.fromEntries(ids.slice(limited ? 6 : 0).map((id) => [id, 5])), rateLimited: limited },
+    });
+    mocks.danger.mockImplementationOnce(rate(false)).mockImplementationOnce(rate(true));
+    await show('2', pilots(25));
     expect(mocks.danger.mock.calls.map((c) => c[0].length)).toEqual([10, 10]);
-    expect(container.textContent).toContain('25 pilots, 24 not rated');
+    expect(container.textContent).toContain('25 pilots, 11 not rated');
+    mocks.danger.mockImplementation(rate(false));
+    await show('2', pilots(26));
+    expect(container.textContent).toContain('26 pilots');
+    expect(container.textContent).not.toContain('not rated');
   });
 });

@@ -35,6 +35,7 @@ describe('auditActorSummary', () => {
       connection: 0,
       signature: 0,
       note: 0,
+      pilot: 0,
       map: 0,
       access: 13,
     });

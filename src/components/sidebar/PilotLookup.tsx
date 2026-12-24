@@ -1,69 +1,118 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { zkillboardCharacterUrl } from '@/lib/integrations/links';
-import { fetchPilotDangerOnServer, lookUpPilotsOnServer } from '@/lib/pilots/client';
+import { addPilotsOnServer, removePilotsOnServer } from '@/lib/map/client';
+import { homeBranch } from '@/lib/map/subchainGraph';
+import { fetchPilotDangerOnServer } from '@/lib/pilots/client';
 import { cn } from '@/lib/utils';
-import type { PilotLookupResult, PilotMatch } from '@/types';
+import type {
+  MapConnectionEdge,
+  MapEventPayload,
+  MapPilot,
+  MapSystemNode,
+  PilotMatch,
+} from '@/types';
 import { apertureConfig } from '../../../aperture.config';
 
 /** Rating by character id: 0 snuggly to 100 dangerous, null for no zKillboard record. */
 type DangerById = Record<number, number | null>;
 
-const NO_PILOTS: PilotLookupResult = { pilots: [], notFound: [] };
+/**
+ * Danger ratings for `pilots`, fetched a batch at a time, newest pilots first so
+ * that an addition is always asked for even after an earlier batch was refused.
+ */
+function useDanger(pilots: PilotMatch[]) {
+  const [danger, setDanger] = useState<DangerById>({});
+  const [unavailable, setUnavailable] = useState<ReadonlySet<number>>(new Set());
+  // The newest unrated pilot when a batch was refused; a newer one lifts the pause.
+  const [pausedAt, setPausedAt] = useState<number | null>(null);
 
-/** Adds a lookup to the list already shown, keeping each pilot and unmatched name once. */
-function mergeResults(prev: PilotLookupResult, next: PilotLookupResult): PilotLookupResult {
-  const known = new Set(prev.pilots.map((p) => p.characterId));
-  const missed = new Set(prev.notFound.map((name) => name.toLowerCase()));
-  return {
-    pilots: [...prev.pilots, ...next.pilots.filter((p) => !known.has(p.characterId))],
-    notFound: [...prev.notFound, ...next.notFound.filter((n) => !missed.has(n.toLowerCase()))],
+  const batch = pilots
+    .slice(-apertureConfig.PILOT_DANGER_MAX)
+    .map((p) => p.characterId)
+    .filter((id) => danger[id] === undefined && !unavailable.has(id))
+    .slice(-apertureConfig.PILOT_DANGER_BATCH);
+  const batchKey = batch.join(',');
+  const rating = batch.length > 0 && batch.at(-1) !== pausedAt;
+
+  useEffect(() => {
+    if (!rating) return;
+    const ids = batchKey.split(',').map(Number);
+    void fetchPilotDangerOnServer(ids).then((response) => {
+      if (!response.ok) return setPausedAt(ids.at(-1)!);
+      const found = response.data.danger;
+      setDanger((prev) => ({ ...prev, ...found }));
+      const unrated = ids.filter((id) => found[id] === undefined);
+      if (response.data.rateLimited) setPausedAt(unrated.at(-1) ?? null);
+      else setUnavailable((prev) => new Set([...prev, ...unrated]));
+    });
+  }, [batchKey, rating]);
+
+  const retry = () => {
+    setUnavailable(new Set());
+    setPausedAt(null);
   };
+  return { danger, rating, retry };
 }
 
-export function PilotLookup() {
+export function PilotLookup({
+  mapId,
+  system,
+  systems,
+  connections,
+  homeMapSystemId,
+  pilots,
+  onPilotEvents,
+}: {
+  mapId: string;
+  system: MapSystemNode | null;
+  systems: MapSystemNode[];
+  connections: MapConnectionEdge[];
+  homeMapSystemId: string | null;
+  pilots: MapPilot[];
+  onPilotEvents: (payloads: MapEventPayload[]) => void;
+}) {
   const [text, setText] = useState('');
-  const [result, setResult] = useState<PilotLookupResult>(NO_PILOTS);
-  const [danger, setDanger] = useState<DangerById>({});
-  // Lookups can overlap, so both phases count what is in flight.
-  const [lookups, setLookups] = useState(0);
-  const [ratings, setRatings] = useState(0);
-  // Clearing bumps this, and work started before it drops its reply.
-  const generation = useRef(0);
+  const [adding, setAdding] = useState(0);
+  const [clearing, setClearing] = useState(false);
+  const [unmatched, setUnmatched] = useState<{ mapSystemId: string; names: string[] } | null>(null);
 
-  async function lookUp(list: string) {
-    if (!list.trim()) return;
-    const started = generation.current;
+  const mapSystemId = system?.id ?? null;
+  const chain = useMemo(
+    () =>
+      mapSystemId === null
+        ? new Set<string>()
+        : homeBranch({ systems, connections, homeId: homeMapSystemId, systemId: mapSystemId }),
+    [systems, connections, homeMapSystemId, mapSystemId],
+  );
+  const inChain = useMemo(() => pilots.filter((p) => chain.has(p.mapSystemId)), [pilots, chain]);
+  // One pilot can be reported in several systems of the chain.
+  const listed = useMemo(() => {
+    const byCharacter = new Map<number, PilotMatch>();
+    for (const p of inChain) if (!byCharacter.has(p.characterId)) byCharacter.set(p.characterId, p);
+    return [...byCharacter.values()];
+  }, [inChain]);
+  const notFound = unmatched && chain.has(unmatched.mapSystemId) ? unmatched.names : [];
+  const { danger, rating, retry } = useDanger(listed);
+
+  async function add(list: string) {
+    if (!list.trim() || mapSystemId === null) return;
     setText('');
-    setLookups((n) => n + 1);
-    const response = await lookUpPilotsOnServer(list);
-    if (started !== generation.current) return;
-    setLookups((n) => n - 1);
+    setUnmatched(null);
+    setAdding((n) => n + 1);
+    const response = await addPilotsOnServer({ mapId, mapSystemId, text: list });
+    setAdding((n) => n - 1);
     if (!response.ok) {
       // Hand the names back for a retry, unless something newer is in the field.
       setText((current) => current || list);
       return;
     }
-    setResult((prev) => mergeResults(prev, response.data));
-    await rate(response.data.pilots, started);
-  }
-
-  async function rate(pilots: PilotMatch[], started: number) {
-    const ids = pilots.map((p) => p.characterId).slice(0, apertureConfig.PILOT_DANGER_MAX);
-    setRatings((n) => n + 1);
-    for (let i = 0; i < ids.length; i += apertureConfig.PILOT_DANGER_BATCH) {
-      const response = await fetchPilotDangerOnServer(
-        ids.slice(i, i + apertureConfig.PILOT_DANGER_BATCH),
-      );
-      if (started !== generation.current) return;
-      if (!response.ok) break;
-      setDanger((prev) => ({ ...prev, ...response.data.danger }));
-      if (response.data.rateLimited) break;
-    }
-    setRatings((n) => n - 1);
+    onPilotEvents(response.data.payloads);
+    setUnmatched({ mapSystemId, names: response.data.notFound });
+    retry();
   }
 
   function handlePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
@@ -72,42 +121,43 @@ export function PilotLookup() {
     e.preventDefault();
     // Following a character holds off while a text field has focus.
     e.currentTarget.blur();
-    void lookUp(pasted);
+    void add(pasted);
   }
 
-  function clear() {
-    generation.current++;
+  async function clear() {
     setText('');
-    setResult(NO_PILOTS);
-    setDanger({});
-    setLookups(0);
-    setRatings(0);
+    setUnmatched(null);
+    if (inChain.length === 0) return;
+    setClearing(true);
+    const response = await removePilotsOnServer({ mapId, pilotIds: inChain.map((p) => p.id) });
+    setClearing(false);
+    if (response.ok) onPilotEvents(response.data);
   }
 
-  const hasResults = result.pilots.length > 0 || result.notFound.length > 0;
+  const hasResults = listed.length > 0 || notFound.length > 0;
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-1">
         <label htmlFor="pilot-lookup" className="text-[10px] uppercase text-muted-foreground">
-          Pilot lookup
+          Pilots In This Chain
         </label>
         <div className="flex gap-1">
           <Button
             type="button"
             variant="outline"
             size="xs"
-            disabled={!text.trim()}
-            onClick={() => void lookUp(text)}
+            disabled={!text.trim() || !system}
+            onClick={() => void add(text)}
           >
-            {lookups > 0 ? 'Looking up…' : 'Look up'}
+            {adding > 0 ? 'Adding…' : 'Add'}
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="xs"
-            disabled={!text && !hasResults && lookups === 0}
-            onClick={clear}
+            disabled={adding > 0 || clearing || (!text && !hasResults)}
+            onClick={() => void clear()}
           >
             Clear
           </Button>
@@ -118,14 +168,17 @@ export function PilotLookup() {
         value={text}
         onChange={(e) => setText(e.target.value)}
         onPaste={handlePaste}
-        placeholder="Paste the Local member list"
+        disabled={!system}
+        placeholder={system ? 'Paste the Local member list' : 'Select a system to add pilots'}
         className={cn(
           'w-full resize-none rounded-md border border-border bg-background px-2 py-1.5 text-xs outline-none focus:h-20 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40',
           hasResults ? 'h-8' : 'h-20',
         )}
         spellCheck={false}
       />
-      {hasResults ? <PilotResults result={result} danger={danger} rating={ratings > 0} /> : null}
+      {hasResults ? (
+        <PilotResults listed={listed} notFound={notFound} danger={danger} rating={rating} />
+      ) : null}
     </div>
   );
 }
@@ -157,16 +210,17 @@ function dangerStyle(value: number | null | undefined): React.CSSProperties | un
 }
 
 function PilotResults({
-  result,
+  listed,
+  notFound,
   danger,
   rating,
 }: {
-  result: PilotLookupResult;
+  listed: PilotMatch[];
+  notFound: string[];
   danger: DangerById;
   rating: boolean;
 }) {
-  const { notFound } = result;
-  const pilots = [...result.pilots].sort(byDanger(danger));
+  const pilots = [...listed].sort(byDanger(danger));
   const unrated = pilots.filter((p) => danger[p.characterId] === undefined).length;
   return (
     <div className="flex flex-col gap-2">

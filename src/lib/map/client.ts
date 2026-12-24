@@ -1,4 +1,5 @@
 import type {
+  AddPilotsResult,
   ActionResult,
   AddSystemResult,
   BulkPasteOptions,
@@ -254,6 +255,27 @@ export function deleteNoteOnServer(args: {
   noteId: string;
 }): Promise<ActionResult<MapEventPayload>> {
   return mutationFetch<MapEventPayload>('DELETE', `/api/map/${args.mapId}/notes/${args.noteId}`);
+}
+
+/** List the pilots in a pasted Local member list; the reply can carry several events. */
+export function addPilotsOnServer(args: {
+  mapId: string;
+  mapSystemId: string;
+  text: string;
+}): Promise<FetchResult<AddPilotsResult>> {
+  return requestJson<FetchResult<AddPilotsResult>>('POST', `/api/map/${args.mapId}/pilots`, {
+    mapSystemId: args.mapSystemId,
+    text: args.text,
+  });
+}
+
+export function removePilotsOnServer(args: {
+  mapId: string;
+  pilotIds: string[];
+}): Promise<FetchResult<MapEventPayload[]>> {
+  return requestJson<FetchResult<MapEventPayload[]>>('DELETE', `/api/map/${args.mapId}/pilots`, {
+    pilotIds: args.pilotIds,
+  });
 }
 
 // ---------------------------------------------------------------------------

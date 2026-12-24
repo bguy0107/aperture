@@ -3,17 +3,30 @@
 import { ExternalLink } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { PilotLookup } from '@/components/sidebar/PilotLookup';
-import type { MapSystemNode } from '@/lib/map/loadMap';
+import type { MapConnectionEdge, MapPilot, MapSystemNode } from '@/lib/map/loadMap';
+import type { MapEventPayload } from '@/lib/realtime/protocol';
 import type { SystemIntelSummary } from '@/lib/map/intel';
 import { systemEffectName, type SystemEffectKey } from '@/lib/eve/systemEffects';
 import { systemClassColor, systemEffectColor, trueSecColor } from '@/components/map/styling';
 
 export function IntelModule({
+  mapId,
   system,
   intel,
+  systems,
+  connections,
+  homeMapSystemId,
+  pilots,
+  onPilotEvents,
 }: {
+  mapId: string;
   system: MapSystemNode | null;
   intel: SystemIntelSummary | undefined;
+  systems: MapSystemNode[];
+  connections: MapConnectionEdge[];
+  homeMapSystemId: string | null;
+  pilots: MapPilot[];
+  onPilotEvents: (payloads: MapEventPayload[]) => void;
 }) {
   return (
     <Card size="sm">
@@ -33,7 +46,15 @@ export function IntelModule({
           )}
         </div>
         <div className="min-w-0 border-l border-border pl-3">
-          <PilotLookup />
+          <PilotLookup
+            mapId={mapId}
+            system={system}
+            systems={systems}
+            connections={connections}
+            homeMapSystemId={homeMapSystemId}
+            pilots={pilots}
+            onPilotEvents={onPilotEvents}
+          />
         </div>
       </CardContent>
     </Card>

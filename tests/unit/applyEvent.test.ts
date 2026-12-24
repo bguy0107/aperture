@@ -59,6 +59,7 @@ function viewData(overrides: Partial<MapViewData> = {}): MapViewData {
     connections: [],
     signatures: [],
     notes: [],
+    pilots: [],
     presence: [],
     blackout: { active: false, since: null, cleared: false },
     ...overrides,
@@ -91,5 +92,28 @@ describe('applyEvent — connection.delete cascade', () => {
 
     expect(next.connections.map((c) => c.id)).toEqual(['200']);
     expect(next.signatures.map((s) => s.id)).toEqual(['502']);
+  });
+});
+
+describe('applyEvent — reported pilots', () => {
+  const pilot = (id: string, mapSystemId: string) => ({ id, mapSystemId, characterId: 9, name: 'P' });
+
+  it('adds pilots once, and removes them by id', () => {
+    const event: MapEventPayload = {
+      kind: 'pilot.added',
+      eventId: 1,
+      mapSystemId: '1',
+      pilots: [{ id: '10', characterId: 9, name: 'P' }],
+    };
+    const once = applyEvent(viewData(), event);
+    expect(once.pilots).toEqual([pilot('10', '1')]);
+    expect(applyEvent(once, event).pilots).toHaveLength(1);
+    expect(applyEvent(once, { kind: 'pilot.removed', eventId: 2, ids: ['10'] }).pilots).toEqual([]);
+  });
+
+  it('drops the pilots of a removed system', () => {
+    const state = viewData({ pilots: [pilot('10', '1'), pilot('11', '2')] });
+    const next = applyEvent(state, { kind: 'system.removed', eventId: 1, id: '1' });
+    expect(next.pilots.map((p) => p.id)).toEqual(['11']);
   });
 });

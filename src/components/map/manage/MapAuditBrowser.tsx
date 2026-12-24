@@ -28,6 +28,7 @@ const CATEGORY_KINDS: Record<AuditEventCategory, MapEventKind[]> = {
   connection: ['connection.create', 'connection.update', 'connection.delete'],
   signature: ['signature.create', 'signature.update', 'signature.delete'],
   note: ['note.created', 'note.updated', 'note.deleted'],
+  pilot: ['pilot.added', 'pilot.removed'],
   map: ['map.create', 'map.update', 'map.delete', 'map.restore', 'map.purge'],
   access: [
     'access.granted',
@@ -47,6 +48,7 @@ const CATEGORIES: AuditEventCategory[] = [
   'connection',
   'signature',
   'note',
+  'pilot',
   'map',
   'access',
 ];
@@ -56,6 +58,7 @@ const DESTRUCTIVE_KINDS: MapEventKind[] = [
   'connection.delete',
   'signature.delete',
   'note.deleted',
+  'pilot.removed',
   'map.delete',
   'map.purge',
   'access.revoked',
@@ -69,6 +72,7 @@ const CATEGORY_LABEL: Record<AuditEventCategory, string> = {
   connection: 'Connection',
   signature: 'Signature',
   note: 'Note',
+  pilot: 'Pilot',
   map: 'Map',
   access: 'Access',
 };

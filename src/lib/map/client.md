@@ -33,6 +33,11 @@ PATCH. Intended to be called optimistically (apply locally first, then commit/ro
 ### removeSystemOnServer({ mapId, mapSystemId }): Promise<ActionResult<MapEventPayload>>
 DELETE. Optimistic.
 
+### addPilotsOnServer({ mapId, mapSystemId, text }) / removePilotsOnServer({ mapId, pilotIds })
+POST / DELETE `/api/map/{mapId}/pilots`. Add a pasted Local member list to a system, or take listed pilots off. One call can commit several events, so both return `FetchResult`s holding every committed payload rather than an `ActionResult`.
+
+---
+
 ### addNoteOnServer({ mapId, body }): Promise<ActionResult<MapEventPayload>>
 POST `/api/map/{mapId}/notes`. Create a free-standing note. Returns the `note.created` payload — await-then-apply (or optimistic, MapCanvas's choice). `body` is `CreateNoteBody`.
 

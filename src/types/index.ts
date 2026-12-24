@@ -19,6 +19,7 @@ import type {
   apMapConnectionLog,
   apMapEvent,
   apMapNote,
+  apMapPilot,
   apMapRoleAccess,
   apMapShare,
   apMapSignature,
@@ -141,6 +142,8 @@ export type NewApMapSystem = InferInsertModel<typeof apMapSystem>;
 
 export type ApMapNote = InferSelectModel<typeof apMapNote>;
 export type NewApMapNote = InferInsertModel<typeof apMapNote>;
+export type ApMapPilot = InferSelectModel<typeof apMapPilot>;
+export type NewApMapPilot = InferInsertModel<typeof apMapPilot>;
 
 export type ApMapConnection = InferSelectModel<typeof apMapConnection>;
 export type NewApMapConnection = InferInsertModel<typeof apMapConnection>;
@@ -1014,6 +1017,7 @@ export type {
   MapConnectionEdge,
   MapSignature,
   MapNote,
+  MapPilot,
   MapPresenceEntry,
   MapViewData,
   MapListItem,
@@ -1198,6 +1202,7 @@ export type { PilotDangerResult } from '@/lib/pilots/danger';
 
 // Pasted member-list lookup result (src/lib/pilots/resolvePilots.ts).
 export type { PilotLookupResult, PilotMatch } from '@/lib/pilots/resolvePilots';
+export type { AddPilotsResult } from '@/lib/map/mutations/pilots';
 
 // Scanner-level signature group catalog (src/lib/map/signatureGroups.ts).
 export type { SignatureGroupOption } from '@/lib/map/signatureGroups';

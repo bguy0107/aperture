@@ -2276,8 +2276,14 @@ export function MapCanvas({
       case 'intel':
         return (
           <IntelModule
+            mapId={mapId}
             system={selectedSystem}
             intel={selectedSystem ? intel[selectedSystem.systemId] : undefined}
+            systems={viewData.systems}
+            connections={viewData.connections}
+            homeMapSystemId={viewData.map.homeMapSystemId}
+            pilots={viewData.pilots}
+            onPilotEvents={onBulkPaste}
           />
         );
       case 'structure':

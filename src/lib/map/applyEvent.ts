@@ -39,6 +39,7 @@ export function applyEvent(state: MapViewData, payload: MapEventPayload): MapVie
           (c) => c.source !== payload.id && c.target !== payload.id,
         ),
         signatures: state.signatures.filter((s) => s.mapSystemId !== payload.id),
+        pilots: state.pilots.filter((p) => p.mapSystemId !== payload.id),
       };
 
     case 'system.updated': {
@@ -198,6 +199,19 @@ export function applyEvent(state: MapViewData, payload: MapEventPayload): MapVie
 
     case 'note.deleted':
       return { ...state, notes: state.notes.filter((n) => n.id !== payload.id) };
+
+    case 'pilot.added': {
+      const known = new Set(state.pilots.map((p) => p.id));
+      const added = payload.pilots
+        .filter((p) => !known.has(p.id))
+        .map((p) => ({ ...p, mapSystemId: payload.mapSystemId }));
+      return { ...state, pilots: [...state.pilots, ...added] };
+    }
+
+    case 'pilot.removed': {
+      const removed = new Set(payload.ids);
+      return { ...state, pilots: state.pilots.filter((p) => !removed.has(p.id)) };
+    }
 
     case 'api.enabled':
       return { ...state, map: { ...state.map, apiEnabled: true, apiScopes: payload.scopes } };

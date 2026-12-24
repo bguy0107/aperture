@@ -159,6 +159,61 @@ export function hopsFromHome(args: {
   return out;
 }
 
+/** How well a chain head's positional tag (`1`, `2`, …) explains `tag`; 0 when it doesn't. */
+function tagFit(headTag: string | null, tag: string | null): number {
+  if (!headTag || !tag || !/^\d+$/.test(headTag)) return 0;
+  return tag.startsWith(headTag) ? headTag.length : 0;
+}
+
+/**
+ * The systems sharing `systemId`'s chain. A chain is one branch off the Home:
+ * a system connected straight to it, which the auto-tagging names (`1`, `2`, …),
+ * plus everything nearer to that system's branch than to any other. Every
+ * connection scope counts.
+ *
+ * Where a loop puts a system equally near two branches, its positional tag
+ * decides, then the longest-standing branch. The Home belongs to no branch and
+ * forms a chain alone. With no Home, or no path to it, the chain is everything
+ * connected to `systemId`.
+ *
+ * Returns an empty set when `systemId` isn't in the system set.
+ */
+export function homeBranch(args: {
+  systems: readonly (SystemRef & { tag: string | null })[];
+  connections: readonly ConnectionRef[];
+  homeId: string | null;
+  systemId: string;
+}): Set<string> {
+  const { systems, connections, homeId, systemId } = args;
+  const adjacency = buildAdjacency(systems, connections);
+  if (!adjacency.has(systemId)) return new Set();
+  if (systemId === homeId) return new Set([systemId]);
+
+  const hops = hopsFromHome({ systems, connections, homeId });
+  if (!hops.has(systemId)) return reachable(adjacency, systemId, null);
+
+  const tagOf = new Map(systems.map((s) => [s.id, s.tag]));
+  const headOf = new Map<string, string>();
+  // `hops` iterates in breadth-first order, so a system's nearer neighbours
+  // already have their branch when it is reached.
+  for (const [id, distance] of hops) {
+    if (distance === 0) continue;
+    if (distance === 1) {
+      headOf.set(id, id);
+      continue;
+    }
+    const heads = [...adjacency.get(id)!]
+      .filter((nb) => hops.get(nb) === distance - 1)
+      .map((nb) => headOf.get(nb)!);
+    const fit = (head: string) => tagFit(tagOf.get(head) ?? null, tagOf.get(id) ?? null);
+    heads.sort((a, b) => fit(b) - fit(a) || Number(a) - Number(b));
+    headOf.set(id, heads[0]!);
+  }
+
+  const head = headOf.get(systemId)!;
+  return new Set([...headOf].filter(([, h]) => h === head).map(([id]) => id));
+}
+
 /**
  * Direct neighbours of `systemId` over the undirected graph. Powers the
  * no-Home fallback submenu, where the user picks which neighbour to keep.

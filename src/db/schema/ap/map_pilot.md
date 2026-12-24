@@ -1,0 +1,23 @@
+## map_pilot.ts
+
+**Purpose:** The `ap_map_pilot` table — pilots reported from Local, held per system on a map (migration 0079).
+**File:** `src/db/schema/ap/map_pilot.ts`
+
+---
+
+### apMapPilot
+`pgTable('ap_map_pilot', …)`:
+- `id` — `bigserial` PK.
+- `map_id` — `bigint` FK → `ap_map.id` `ON DELETE CASCADE`.
+- `map_system_id` — `bigint` FK → `ap_map_system.id` `ON DELETE CASCADE`. The system the pilot was reported in.
+- `eve_character_id` — `bigint`, no FK: any EVE character, usually unknown to this instance.
+- `name` — `text`, the canonical ESI spelling at the time of the report.
+- `created_at` — `timestamptz`, default `now()`.
+
+**Indexes:** `ap_map_pilot_map_id_idx` on `(map_id)`; unique `ap_map_pilot_system_character_uq` on `(map_system_id, eve_character_id)`.
+
+**Chains are not stored.** Which chain a row is listed in is worked out from the map's connections by `homeBranch` (`@/lib/map/subchainGraph`).
+
+**Lifecycle:** hard-delete. Removing the system from the map deletes its rows in the same transaction (`removeSystem`).
+
+**Realtime/audit:** `pilot.added` / `pilot.removed` event kinds on the `ap_map_event` path. Who reported a pilot lives only in the event.

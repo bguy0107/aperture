@@ -8,6 +8,7 @@ import {
   apMapCharacterTracking,
   apMapConnection,
   apMapNote,
+  apMapPilot,
   apMapSystem,
   apUser,
   connectionScope,
@@ -206,6 +207,16 @@ export type MapPresenceEntry = {
   locationAt: string;
 };
 
+/** A pilot reported from Local in one system (`ap_map_pilot`). */
+export type MapPilot = {
+  /** `ap_map_pilot.id` as a string. */
+  id: string;
+  /** `ap_map_system.id` of the system they were reported in. */
+  mapSystemId: string;
+  characterId: number;
+  name: string;
+};
+
 /** Everything the read-only map page needs to render one map. */
 export type MapViewData = {
   map: {
@@ -226,6 +237,8 @@ export type MapViewData = {
   connections: MapConnectionEdge[];
   signatures: MapSignature[];
   notes: MapNote[];
+  /** Pilots reported from Local in the visible systems. */
+  pilots: MapPilot[];
   /** Tracked characters online + located on this map at load time, as this viewer may see them. Realtime updates fold on top of this on the client. */
   presence: MapPresenceEntry[];
   /** The viewer's standing under Blackout at load time; `healthCheck.blackout` carries the same shape live. */
@@ -316,6 +329,7 @@ export async function loadMapForView(
   const connections = await loadVisibleMapConnections(mapId, visibleSystemIds);
   const signatures = await loadSignaturesForSystems(visibleSystemIds);
   const notes = await loadMapNotes(mapId);
+  const pilots = await loadMapPilots(mapId);
 
   const blackout = await getBlackoutStatus(viewerUserId);
   const presence = await loadMapPresence(mapId, { ...blackout, userId: viewerUserId });
@@ -335,6 +349,7 @@ export async function loadMapForView(
     connections,
     signatures,
     notes,
+    pilots,
     presence,
     blackout,
   };
@@ -474,6 +489,26 @@ export async function loadVisibleMapConnections(
     eolAt: c.eolAt ? c.eolAt.toISOString() : null,
     eolSource: c.eolSource,
     createdAt: c.createdAt.toISOString(),
+  }));
+}
+
+/** Every pilot reported on the map, oldest first. No access check: callers gate the map first. */
+async function loadMapPilots(mapId: bigint): Promise<MapPilot[]> {
+  const rows = await db
+    .select({
+      id: apMapPilot.id,
+      mapSystemId: apMapPilot.mapSystemId,
+      characterId: apMapPilot.eveCharacterId,
+      name: apMapPilot.name,
+    })
+    .from(apMapPilot)
+    .where(eq(apMapPilot.mapId, mapId))
+    .orderBy(apMapPilot.id);
+  return rows.map((p) => ({
+    id: p.id.toString(),
+    mapSystemId: p.mapSystemId.toString(),
+    characterId: Number(p.characterId),
+    name: p.name,
   }));
 }
 

@@ -5,6 +5,7 @@ import {
   apCharacter,
   apMap,
   apMapConnection,
+  apMapPilot,
   apMapSystem,
   systemStatus,
   universeStargateEdge,
@@ -166,6 +167,8 @@ export function removeSystem(input: RemoveSystemInput): Promise<ActionResult<Map
         .where(and(eq(apMapSystem.id, input.mapSystemId), eq(apMapSystem.mapId, input.mapId)))
         .returning({ id: apMapSystem.id });
       if (!row) throw new Error('System not found on map.');
+
+      await tx.delete(apMapPilot).where(eq(apMapPilot.mapSystemId, input.mapSystemId));
 
       // Dormant the incident wormhole connections rather than deleting them: a
       // soft-removed system's wh links become memory (kept for an in-place

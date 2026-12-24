@@ -21,6 +21,7 @@ const makeState = (overrides?: Partial<MapViewData>): MapViewData => ({
   connections: [],
   signatures: [],
   notes: [],
+    pilots: [],
   presence: [],
   blackout: { active: false, since: null, cleared: false },
   ...overrides,

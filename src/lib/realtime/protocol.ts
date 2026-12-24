@@ -455,6 +455,17 @@ export const mapEventPayloadSchema = z.discriminatedUnion('kind', [
   // `title` captured at delete time (the note row is hard-deleted) so the audit
   // names the note even after the row is gone.
   z.object({ kind: z.literal('note.deleted'), eventId, id: z.string(), title: z.string() }),
+  // Pilots reported from Local in one system. A long list is split over several
+  // events (`mutations/pilots.ts`) to stay under the 8 KB `pg_notify` ceiling.
+  z.object({
+    kind: z.literal('pilot.added'),
+    eventId,
+    mapSystemId: z.string(),
+    pilots: z.array(
+      z.object({ id: z.string(), characterId: z.number().int().positive(), name: z.string() }),
+    ),
+  }),
+  z.object({ kind: z.literal('pilot.removed'), eventId, ids: z.array(z.string()) }),
   z.object({
     kind: z.literal('map.create'),
     eventId,
@@ -574,7 +585,7 @@ export const mapEventPayloadSchema = z.discriminatedUnion('kind', [
 export type MapEventPayload = z.infer<typeof mapEventPayloadSchema>;
 
 /**
- * Seeded `ap_event_kind` values (migrations 0004 + 0014 + 0057 + 0061 + 0073).
+ * Seeded `ap_event_kind` values (migrations 0004 + 0014 + 0057 + 0061 + 0073 + 0079).
  * The discriminator set. Includes `map.restore`/`map.purge` for the admin maps
  * panel, `access.granted`/`access.revoked` for per-title feature delegation,
  * `share.created`/`share.revoked` for public share links, and the six `api.*`
@@ -593,6 +604,8 @@ export const MAP_EVENT_KINDS = [
   'note.created',
   'note.updated',
   'note.deleted',
+  'pilot.added',
+  'pilot.removed',
   'map.create',
   'map.update',
   'map.delete',
