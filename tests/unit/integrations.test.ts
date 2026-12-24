@@ -9,7 +9,12 @@ import {
   eveeyeSystemUrl,
   zkillboardSystemUrl,
 } from '@/lib/integrations/links';
-import { recentKillsForSystem, ZkbRateLimitError, zkbRecentKillsSchema } from '@/lib/integrations/zkb';
+import {
+  characterDanger,
+  recentKillsForSystem,
+  ZkbRateLimitError,
+  zkbRecentKillsSchema,
+} from '@/lib/integrations/zkb';
 
 const originalFetch = globalThis.fetch;
 
@@ -137,6 +142,17 @@ describe('Stage 13 integration clients', () => {
 
     mockJson({ error: 'slow down' }, { status: 429, headers: { 'retry-after': '60' } });
     await expect(recentKillsForSystem(30000142)).rejects.toBeInstanceOf(ZkbRateLimitError);
+  });
+
+  it.each([
+    [{ dangerRatio: 87, shipsDestroyed: 40, shipsLost: 6 }, 87],
+    [{ shipsDestroyed: 3 }, 100],
+    [{ shipsLost: 2, shipsDestroyed: 0 }, 0],
+    [{ info: {} }, null],
+    [{ error: 'Invalid type or id' }, null],
+  ])('reads zKillboard danger from %j', async (body, expected) => {
+    mockJson(body);
+    await expect(characterDanger(1)).resolves.toBe(expected);
   });
 
   it('maps EVE-Scout connections and rejects error envelopes', async () => {

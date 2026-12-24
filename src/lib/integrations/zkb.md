@@ -1,6 +1,6 @@
 ## zkb.ts
 
-**Purpose:** zKillboard REST client for read-only recent kill summaries.
+**Purpose:** zKillboard REST client for read-only recent kill summaries and pilot danger ratings.
 **File:** `src/lib/integrations/zkb.ts`
 
 ---
@@ -13,6 +13,11 @@ Fetches recent kills for one solar system from zKillboard, decodes the response 
 - `limit` - maximum rows returned after decoding.
 
 **Returns:** Recent kill summaries — `killmailId`, ESI `hash`, zKillboard `href`, and zkb `totalValue`. The list endpoint carries nothing else; victim / ship / time / attacker count are resolved from the full ESI killmail (via `hash`) by `@/lib/map/killboard`.
+
+---
+
+### characterDanger(characterId: number): Promise<number | null>
+zKillboard's danger rating for a character, from 0 (snuggly) to 100 (dangerous). A character with only kills rates 100 and one with only losses 0. Returns null when zKillboard has no kills or losses for them, or does not know the id. Throws the same errors as `recentKillsForSystem`.
 
 ---
 

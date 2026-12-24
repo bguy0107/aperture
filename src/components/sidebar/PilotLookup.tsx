@@ -4,14 +4,20 @@ import { useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { zkillboardCharacterUrl } from '@/lib/integrations/links';
-import { lookUpPilotsOnServer } from '@/lib/pilots/client';
+import { fetchPilotDangerOnServer, lookUpPilotsOnServer } from '@/lib/pilots/client';
 import { cn } from '@/lib/utils';
-import type { PilotLookupResult } from '@/types';
+import type { PilotLookupResult, PilotMatch } from '@/types';
+import { apertureConfig } from '../../../aperture.config';
+
+/** Rating by character id: 0 snuggly to 100 dangerous, null for no zKillboard record. */
+type DangerById = Record<number, number | null>;
 
 export function PilotLookup() {
   const [text, setText] = useState('');
   const [result, setResult] = useState<PilotLookupResult | null>(null);
+  const [danger, setDanger] = useState<DangerById>({});
   const [loading, setLoading] = useState(false);
+  const [rating, setRating] = useState(false);
   // Only the newest lookup may write its result; clearing also bumps this.
   const latestLookup = useRef(0);
 
@@ -20,10 +26,29 @@ export function PilotLookup() {
     const lookup = ++latestLookup.current;
     setLoading(true);
     setResult(null);
+    setDanger({});
+    setRating(false);
     const response = await lookUpPilotsOnServer(list);
     if (lookup !== latestLookup.current) return;
     setLoading(false);
-    if (response.ok) setResult(response.data);
+    if (!response.ok) return;
+    setResult(response.data);
+    await rate(response.data.pilots, lookup);
+  }
+
+  async function rate(pilots: PilotMatch[], lookup: number) {
+    const ids = pilots.map((p) => p.characterId).slice(0, apertureConfig.PILOT_DANGER_MAX);
+    setRating(ids.length > 0);
+    for (let i = 0; i < ids.length; i += apertureConfig.PILOT_DANGER_BATCH) {
+      const response = await fetchPilotDangerOnServer(
+        ids.slice(i, i + apertureConfig.PILOT_DANGER_BATCH),
+      );
+      if (lookup !== latestLookup.current) return;
+      if (!response.ok) break;
+      setDanger((prev) => ({ ...prev, ...response.data.danger }));
+      if (response.data.rateLimited) break;
+    }
+    setRating(false);
   }
 
   function handlePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
@@ -41,7 +66,9 @@ export function PilotLookup() {
     latestLookup.current++;
     setText('');
     setResult(null);
+    setDanger({});
     setLoading(false);
+    setRating(false);
   }
 
   return (
@@ -83,17 +110,58 @@ export function PilotLookup() {
         )}
         spellCheck={false}
       />
-      {result ? <PilotResults result={result} /> : null}
+      {result ? <PilotResults result={result} danger={danger} rating={rating} /> : null}
     </div>
   );
 }
 
-function PilotResults({ result }: { result: PilotLookupResult }) {
-  const { pilots, notFound } = result;
+/** Most dangerous first, then pilots still without a rating, then those with no record. */
+function byDanger(danger: DangerById) {
+  const rank = (pilot: PilotMatch) => {
+    const value = danger[pilot.characterId];
+    return value === undefined ? -1 : (value ?? -2);
+  };
+  return (a: PilotMatch, b: PilotMatch) => rank(b) - rank(a);
+}
+
+function dangerLabel(value: number | null | undefined): string {
+  if (value === undefined) return 'not rated';
+  if (value === null) return 'no zKillboard record';
+  return `${value}% dangerous, ${100 - value}% snuggly`;
+}
+
+function dangerStyle(value: number | null | undefined): React.CSSProperties | undefined {
+  if (value === undefined || value === null) return undefined;
+  // Hue runs from red (0) at 100% dangerous, through yellow, to green (120).
+  const hue = Math.round((100 - value) * 1.2);
+  return {
+    color: `hsl(${hue} 85% 60%)`,
+    borderColor: `hsl(${hue} 85% 45%)`,
+    backgroundColor: `hsl(${hue} 85% 45% / 0.15)`,
+  };
+}
+
+function PilotResults({
+  result,
+  danger,
+  rating,
+}: {
+  result: PilotLookupResult;
+  danger: DangerById;
+  rating: boolean;
+}) {
+  const { notFound } = result;
+  const pilots = [...result.pilots].sort(byDanger(danger));
+  const unrated = pilots.filter((p) => danger[p.characterId] === undefined).length;
   return (
     <div className="flex flex-col gap-2">
       <span className="text-muted-foreground">
         {pilots.length === 1 ? '1 pilot' : `${pilots.length} pilots`}
+        {rating
+          ? `, rating ${pilots.length - unrated} of ${pilots.length}…`
+          : unrated > 0
+            ? `, ${unrated} not rated`
+            : null}
       </span>
       {pilots.length > 0 ? (
         <ul className="flex flex-col gap-1">
@@ -106,8 +174,10 @@ function PilotResults({ result }: { result: PilotLookupResult }) {
                 href={zkillboardCharacterUrl(pilot.characterId)}
                 target="_blank"
                 rel="noreferrer"
-                aria-label={`${pilot.name} on zKillboard`}
-                className="inline-flex shrink-0 items-center gap-1 rounded border border-border px-1.5 py-0.5 hover:bg-accent"
+                aria-label={`${pilot.name} on zKillboard, ${dangerLabel(danger[pilot.characterId])}`}
+                title={dangerLabel(danger[pilot.characterId])}
+                style={dangerStyle(danger[pilot.characterId])}
+                className="inline-flex shrink-0 items-center gap-1 rounded border border-border px-1.5 py-0.5 hover:brightness-125"
               >
                 zKill
                 <ExternalLink className="size-3" />

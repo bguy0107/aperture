@@ -16,4 +16,4 @@ Asserts DOTLAN, EVEEYE, Anoik, zKillboard, and CCP image helper URLs are stable.
 ---
 
 ### Stage 13 integration clients
-Mocks `fetch` to prove zKillboard mapping/rate-limit handling, EVE-Scout mapping/error envelopes, and GitHub changelog release mapping.
+Mocks `fetch` to prove zKillboard mapping/rate-limit handling and danger ratings, EVE-Scout mapping/error envelopes, and GitHub changelog release mapping.

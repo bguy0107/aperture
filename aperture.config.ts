@@ -38,6 +38,28 @@ export const apertureConfig = {
   /** `User-Agent` sent on read-side third-party integration requests. zKillboard rejects a blank UA with 403. */
   INTEGRATION_USER_AGENT: `Aperture/${version}`,
 
+  /** Most pilots one `/api/pilots/danger` request may rate; the Intel panel pages longer lists. */
+  PILOT_DANGER_BATCH: 10,
+
+  /** Most pilots from one pasted list the Intel panel asks zKillboard to rate. */
+  PILOT_DANGER_MAX: 200,
+
+  /**
+   * Minimum gap between zKillboard stats requests, across every user of the
+   * instance. zKB publishes no figure for this endpoint; its feed's limit is
+   * 15 requests a second per IP.
+   */
+  PILOT_DANGER_SPACING_MS: 150,
+
+  /** How long a pilot's danger rating is reused. It is a career ratio, so it moves slowly. */
+  PILOT_DANGER_TTL_MS: 6 * 60 * 60 * 1000,
+
+  /** Most pilots kept in the in-process danger cache. */
+  PILOT_DANGER_CACHE_MAX: 10_000,
+
+  /** Pause on stats requests after a zKillboard rate limit that names no `retry-after`. */
+  PILOT_DANGER_BACKOFF_MS: 30_000,
+
   /**
    * zKillboard R2Z2 ephemeral feed base. `GET <base>/sequence.json` →
    * `{ sequence }`; `GET <base>/<seq>.json` → one killmail (ESI body + `zkb`

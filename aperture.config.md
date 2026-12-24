@@ -24,6 +24,7 @@ A frozen `as const` object exposed as a named export. Grouped by concern:
 - `ESI_SCOPES` — default scope list requested at login.
 
 **Third-party integrations (read-side)**
+- `PILOT_DANGER_BATCH` / `PILOT_DANGER_MAX` — pilots per danger request, and per pasted list; `PILOT_DANGER_SPACING_MS` / `PILOT_DANGER_BACKOFF_MS` — instance-wide pacing of zKillboard stats requests; `PILOT_DANGER_TTL_MS` / `PILOT_DANGER_CACHE_MAX` — in-process rating cache.
 - `INTEGRATION_REQUEST_TIMEOUT_MS`, `INTEGRATION_USER_AGENT` — shared timeout + UA for zKillboard / EVE-Scout / GitHub.
 - `ZKB_R2Z2_BASE`, `ZKB_FEED_POLL_MS` (≥6s hard floor), `ZKB_FEED_INDEX_REFRESH_MS`, `ZKB_FEED_MAX_CATCHUP` — zKillboard R2Z2 live-feed config.
 - `ZKB_FEED_MAX_KILL_AGE_MS` (10 min) — max age from ESI `killmail_time` a feed kill may have and still flash; older (or undatable) kills are dropped so reprocessed / late-submitted killmails zKB appends to the live sequence don't trigger a phantom underglow.

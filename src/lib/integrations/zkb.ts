@@ -67,8 +67,42 @@ export async function recentKillsForSystem(
   systemId: number,
   limit = 5,
 ): Promise<RecentKillSummary[]> {
-  const url = `${ZKB_BASE}/api/kills/solarSystemID/${systemId}/`;
-  const res = await fetch(url, {
+  const body = await zkbGet(`/api/kills/solarSystemID/${systemId}/`);
+  return zkbRecentKillsSchema
+    .parse(body)
+    .slice(0, limit)
+    .map((kill) => ({
+      killmailId: kill.killmail_id,
+      hash: kill.zkb?.hash ?? null,
+      href: `${ZKB_BASE}/kill/${kill.killmail_id}/`,
+      totalValue: kill.zkb?.totalValue ?? null,
+    }));
+}
+
+const zkbCharacterStatsSchema = z.object({
+  dangerRatio: z.number().min(0).max(100).optional(),
+  shipsDestroyed: z.number().optional(),
+  shipsLost: z.number().optional(),
+});
+
+/**
+ * zKillboard's danger rating for one character: 0 (snuggly) to 100 (dangerous),
+ * or null when it has no kills or losses on record. The API leaves
+ * `dangerRatio` out for a one-sided record, which the site shows as the
+ * matching end of the scale. An id zKillboard has never seen comes back as a
+ * 200 with an `error` body, which decodes as an empty record.
+ */
+export async function characterDanger(characterId: number): Promise<number | null> {
+  const stats = zkbCharacterStatsSchema.parse(
+    await zkbGet(`/api/stats/characterID/${characterId}/kills/`),
+  );
+  if (stats.dangerRatio !== undefined) return stats.dangerRatio;
+  if (stats.shipsDestroyed) return 100;
+  return stats.shipsLost ? 0 : null;
+}
+
+async function zkbGet(path: string): Promise<unknown> {
+  const res = await fetch(`${ZKB_BASE}${path}`, {
     headers: {
       Accept: 'application/json',
       'User-Agent': apertureConfig.INTEGRATION_USER_AGENT,
@@ -84,11 +118,5 @@ export async function recentKillsForSystem(
     throw new ZkbHttpError(res.status, await res.text());
   }
 
-  const parsed = zkbRecentKillsSchema.parse(await res.json());
-  return parsed.slice(0, limit).map((kill) => ({
-    killmailId: kill.killmail_id,
-    hash: kill.zkb?.hash ?? null,
-    href: `${ZKB_BASE}/kill/${kill.killmail_id}/`,
-    totalValue: kill.zkb?.totalValue ?? null,
-  }));
+  return res.json();
 }
