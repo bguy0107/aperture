@@ -195,6 +195,8 @@ const LAYOUT_SAVE_DEBOUNCE_MS = 600;
 // the underlying data changes would just be waste against the shared deployment.
 const SYSTEM_DATA_REFRESH_MS = 5 * 60 * 1000;
 
+const FOLLOW_PAN_MS = 400;
+
 // Compact character selector for the map toolbar. Must render inside
 // MapActiveCharProvider (which is inside MapPresenceProvider).
 function ActiveCharSelector() {
@@ -1103,9 +1105,30 @@ export function MapCanvas({
   const rallySetOn = useSoundCueOn('rallySet');
   const systemPingedOn = useSoundCueOn('systemPinged');
 
-  const onNodesChange = useCallback((changes: NodeChange<CanvasNode>[]) => {
-    setNodes((nds) => applyNodeChanges(changes, nds));
+  // A followed system can be selected before xyflow has initialised (page load)
+  // or measured its node (just added by the jump), so the pan stays pending
+  // until the node has a size to centre on.
+  const pendingFollowPan = useRef<string | null>(null);
+  const flushFollowPan = useCallback(() => {
+    const inst = flowInstance.current;
+    if (!inst || pendingFollowPan.current === null) return;
+    const node = inst.getInternalNode(pendingFollowPan.current);
+    if (!node?.measured.width || !node.measured.height) return;
+    pendingFollowPan.current = null;
+    void inst.setCenter(
+      node.position.x + node.measured.width / 2,
+      node.position.y + node.measured.height / 2,
+      { zoom: inst.getZoom(), duration: FOLLOW_PAN_MS },
+    );
   }, []);
+
+  const onNodesChange = useCallback(
+    (changes: NodeChange<CanvasNode>[]) => {
+      setNodes((nds) => applyNodeChanges(changes, nds));
+      flushFollowPan();
+    },
+    [flushFollowPan],
+  );
 
   // Commit the post-drag positions of every selected system. xyflow drags all
   // selected nodes in unison (same delta, formation preserved), writing their
@@ -1387,10 +1410,15 @@ export function MapCanvas({
     setSelectedSystemIds(new Set());
   }, []);
 
-  const onFollowSystem = useCallback((mapSystemId: string) => {
-    setSelected({ kind: 'system', id: mapSystemId });
-    setSelectedSystemIds(new Set([mapSystemId]));
-  }, []);
+  const onFollowSystem = useCallback(
+    (mapSystemId: string) => {
+      setSelected({ kind: 'system', id: mapSystemId });
+      setSelectedSystemIds(new Set([mapSystemId]));
+      pendingFollowPan.current = mapSystemId;
+      flushFollowPan();
+    },
+    [flushFollowPan],
+  );
 
   // Gestures and prompts built on the current selection, which following a pilot
   // must not replace underneath the viewer.
@@ -2129,6 +2157,7 @@ export function MapCanvas({
               onSelectionChange={onSelectionChange}
               onInit={(inst) => {
                 flowInstance.current = inst;
+                flushFollowPan();
               }}
               onNodesChange={onNodesChange}
               onNodeDragStop={onNodeDragStop}
