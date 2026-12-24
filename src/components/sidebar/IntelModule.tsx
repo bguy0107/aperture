@@ -2,6 +2,7 @@
 
 import { ExternalLink } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { PilotLookup } from '@/components/sidebar/PilotLookup';
 import type { MapSystemNode } from '@/lib/map/loadMap';
 import type { SystemIntelSummary } from '@/lib/map/intel';
 import { systemEffectName, type SystemEffectKey } from '@/lib/eve/systemEffects';
@@ -16,19 +17,24 @@ export function IntelModule({
 }) {
   return (
     <Card size="sm">
-      <CardContent className="flex flex-col gap-3 text-xs">
-        {!system ? (
-          <p className="text-muted-foreground">Select a system to see intel.</p>
-        ) : (
-          <>
-            <SystemMeta system={system} />
-            <SovereigntyBlock intel={intel} />
-            <FactionWarBlock intel={intel} />
-            <IncursionBlock intel={intel} />
-            <ScoutBlock intel={intel} />
-            {intel ? <ExternalLinks links={intel.links} /> : null}
-          </>
-        )}
+      <CardContent className="grid grid-cols-2 text-xs">
+        <div className="flex min-w-0 flex-col gap-3 pr-3">
+          {!system ? (
+            <p className="text-muted-foreground">Select a system to see intel.</p>
+          ) : (
+            <>
+              <SystemMeta system={system} />
+              <SovereigntyBlock intel={intel} />
+              <FactionWarBlock intel={intel} />
+              <IncursionBlock intel={intel} />
+              <ScoutBlock intel={intel} />
+              {intel ? <ExternalLinks links={intel.links} /> : null}
+            </>
+          )}
+        </div>
+        <div className="min-w-0 border-l border-border pl-3">
+          <PilotLookup />
+        </div>
       </CardContent>
     </Card>
   );

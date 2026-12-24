@@ -8,7 +8,7 @@ opKey = our short internal operation name (e.g. `getCharacterLocation`). It reso
 ---
 
 ### `OP_KEYS`
-`as const satisfies Record<string, OpDef>` — 43 opKeys. Each value is an `OpDef`:
+`as const satisfies Record<string, OpDef>` — 44 opKeys. Each value is an `OpDef`:
 - `operationId: string` — OpenAPI op (verified to exist by `tests/esi/opkeys.test.ts`).
 - `auth: 'none' | 'character'` — whether a character ESI token is required.
 - `inferred?: true` — pairing not confirmed against an authoritative source.

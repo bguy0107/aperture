@@ -19,4 +19,5 @@
 - `allianceSchema` / `EsiAlliance` (`alliance.ts`) - `getAlliance` (executor-corp cache for `ap_alliance`).
 - `killmailSchema` / `EsiKillmail` (`killmail.ts`) - `getKillmail`.
 - `universeNamesSchema` / `EsiUniverseNames` (`universeNames.ts`) - `getUniverseNames`.
+- `universeIdsSchema` / `EsiUniverseIds` (`universeIds.ts`) - `getUniverseIds`.
 - `searchResultSchema` / `EsiSearchResult` (`search.ts`) - `search` (per-category id arrays; corp search for the structure dialog).

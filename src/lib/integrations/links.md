@@ -25,5 +25,10 @@ Returns the zKillboard system page URL.
 
 ---
 
+### zkillboardCharacterUrl(characterId: number): string
+Returns the zKillboard character page URL.
+
+---
+
 ### ccpImageUrl(category: CcpImageCategory, id: number | bigint, variation?: string, size?: number): string
 Returns a CCP image-server URL for characters, corporations, alliances, or types.

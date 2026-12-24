@@ -11,10 +11,10 @@
 | intel | SystemIntelSummary \| undefined | no | Read-side intel keyed by the selected system id |
 
 ### Renders
-Compact sidebar card with system metadata, sovereignty, faction warfare, incursion, EVE-Scout hits, and external links. Recent kills live in the separate `SystemKillboardModule`, not here.
+Compact sidebar card split into two equal columns. Left: system metadata, sovereignty, faction warfare, incursion, EVE-Scout hits, and external links for the selected system. Right: `PilotLookup`, which is independent of the selection. Recent kills live in the separate `SystemKillboardModule`, not here.
 
 ### Behaviour & Interactions
-- Empty selected-system state prompts the user to select a system.
+- With no system selected, the left column prompts the user to select one; the right column stays usable.
 - Missing external data renders an empty state instead of blocking the map.
 - External links open in a new tab.
 - The system-meta block shows the W-space anomaly effect (when set) as a colour swatch (`systemEffectColor`) + friendly name (`systemEffectName`), not the raw `effect` key.
@@ -23,6 +23,7 @@ Compact sidebar card with system metadata, sovereignty, faction warfare, incursi
 - **Incursion** block renders only when the selected system is in an active incursion; shows faction, state, influence %, a `Staging` marker for the staging system, and `Boss spawned` when `has_boss`.
 
 ### Depends On
+- `PilotLookup` - pasted member list to zKillboard links.
 - `SystemIntelSummary` - server-computed view model from `src/lib/map/intel.ts`.
 - `@/lib/eve/systemEffects` (`systemEffectName`, `SystemEffectKey`), `@/components/map/styling` (`systemEffectColor`, `systemClassColor`, `trueSecColor`).
 - `lucide-react` - external-link icon.

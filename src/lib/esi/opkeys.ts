@@ -54,6 +54,7 @@ export const OP_KEYS = {
   getRoute: { operationId: 'PostRoute', auth: 'none', inferred: true },
   search: { operationId: 'GetCharactersCharacterIdSearch', auth: 'character' },
   getUniverseNames: { operationId: 'PostUniverseNames', auth: 'none' },
+  getUniverseIds: { operationId: 'PostUniverseIds', auth: 'none' },
 
   // Universe — geography
   getUniverseSystems: { operationId: 'GetUniverseSystems', auth: 'none' },

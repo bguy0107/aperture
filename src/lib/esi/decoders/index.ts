@@ -40,4 +40,5 @@ export {
 } from './character';
 export { killmailSchema, type EsiKillmail } from './killmail';
 export { universeNamesSchema, type EsiUniverseNames } from './universeNames';
+export { universeIdsSchema, type EsiUniverseIds } from './universeIds';
 export { searchResultSchema, type EsiSearchResult } from './search';

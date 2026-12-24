@@ -1193,6 +1193,9 @@ export type { ResolvedSigRow } from '@/lib/map/signatureReader';
 export type { ParsedDscanRow } from '@/lib/map/dscanParser';
 export type { ScanTypeRow } from '@/lib/eve/shipTypes';
 
+// Pasted member-list lookup result (src/lib/pilots/resolvePilots.ts).
+export type { PilotLookupResult, PilotMatch } from '@/lib/pilots/resolvePilots';
+
 // Scanner-level signature group catalog (src/lib/map/signatureGroups.ts).
 export type { SignatureGroupOption } from '@/lib/map/signatureGroups';
 

@@ -26,6 +26,10 @@ export function zkillboardSystemUrl(systemId: number): string {
   return `${ZKILLBOARD_BASE}/system/${systemId}/`;
 }
 
+export function zkillboardCharacterUrl(characterId: number): string {
+  return `${ZKILLBOARD_BASE}/character/${characterId}/`;
+}
+
 export function ccpImageUrl(
   category: CcpImageCategory,
   id: number | bigint,
