@@ -12,64 +12,79 @@ import { apertureConfig } from '../../../aperture.config';
 /** Rating by character id: 0 snuggly to 100 dangerous, null for no zKillboard record. */
 type DangerById = Record<number, number | null>;
 
+const NO_PILOTS: PilotLookupResult = { pilots: [], notFound: [] };
+
+/** Adds a lookup to the list already shown, keeping each pilot and unmatched name once. */
+function mergeResults(prev: PilotLookupResult, next: PilotLookupResult): PilotLookupResult {
+  const known = new Set(prev.pilots.map((p) => p.characterId));
+  const missed = new Set(prev.notFound.map((name) => name.toLowerCase()));
+  return {
+    pilots: [...prev.pilots, ...next.pilots.filter((p) => !known.has(p.characterId))],
+    notFound: [...prev.notFound, ...next.notFound.filter((n) => !missed.has(n.toLowerCase()))],
+  };
+}
+
 export function PilotLookup() {
   const [text, setText] = useState('');
-  const [result, setResult] = useState<PilotLookupResult | null>(null);
+  const [result, setResult] = useState<PilotLookupResult>(NO_PILOTS);
   const [danger, setDanger] = useState<DangerById>({});
-  const [loading, setLoading] = useState(false);
-  const [rating, setRating] = useState(false);
-  // Only the newest lookup may write its result; clearing also bumps this.
-  const latestLookup = useRef(0);
+  // Lookups can overlap, so both phases count what is in flight.
+  const [lookups, setLookups] = useState(0);
+  const [ratings, setRatings] = useState(0);
+  // Clearing bumps this, and work started before it drops its reply.
+  const generation = useRef(0);
 
   async function lookUp(list: string) {
     if (!list.trim()) return;
-    const lookup = ++latestLookup.current;
-    setLoading(true);
-    setResult(null);
-    setDanger({});
-    setRating(false);
+    const started = generation.current;
+    setText('');
+    setLookups((n) => n + 1);
     const response = await lookUpPilotsOnServer(list);
-    if (lookup !== latestLookup.current) return;
-    setLoading(false);
-    if (!response.ok) return;
-    setResult(response.data);
-    await rate(response.data.pilots, lookup);
+    if (started !== generation.current) return;
+    setLookups((n) => n - 1);
+    if (!response.ok) {
+      // Hand the names back for a retry, unless something newer is in the field.
+      setText((current) => current || list);
+      return;
+    }
+    setResult((prev) => mergeResults(prev, response.data));
+    await rate(response.data.pilots, started);
   }
 
-  async function rate(pilots: PilotMatch[], lookup: number) {
+  async function rate(pilots: PilotMatch[], started: number) {
     const ids = pilots.map((p) => p.characterId).slice(0, apertureConfig.PILOT_DANGER_MAX);
-    setRating(ids.length > 0);
+    setRatings((n) => n + 1);
     for (let i = 0; i < ids.length; i += apertureConfig.PILOT_DANGER_BATCH) {
       const response = await fetchPilotDangerOnServer(
         ids.slice(i, i + apertureConfig.PILOT_DANGER_BATCH),
       );
-      if (lookup !== latestLookup.current) return;
+      if (started !== generation.current) return;
       if (!response.ok) break;
       setDanger((prev) => ({ ...prev, ...response.data.danger }));
       if (response.data.rateLimited) break;
     }
-    setRating(false);
+    setRatings((n) => n - 1);
   }
 
   function handlePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     const pasted = e.clipboardData.getData('text');
     if (!pasted.trim()) return;
-    // A new Local list replaces the last one rather than landing at the caret.
     e.preventDefault();
-    setText(pasted);
     // Following a character holds off while a text field has focus.
     e.currentTarget.blur();
     void lookUp(pasted);
   }
 
   function clear() {
-    latestLookup.current++;
+    generation.current++;
     setText('');
-    setResult(null);
+    setResult(NO_PILOTS);
     setDanger({});
-    setLoading(false);
-    setRating(false);
+    setLookups(0);
+    setRatings(0);
   }
+
+  const hasResults = result.pilots.length > 0 || result.notFound.length > 0;
 
   return (
     <div className="flex flex-col gap-2">
@@ -82,16 +97,16 @@ export function PilotLookup() {
             type="button"
             variant="outline"
             size="xs"
-            disabled={loading || !text.trim()}
+            disabled={!text.trim()}
             onClick={() => void lookUp(text)}
           >
-            {loading ? 'Looking up…' : 'Look up'}
+            {lookups > 0 ? 'Looking up…' : 'Look up'}
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="xs"
-            disabled={!text && !result}
+            disabled={!text && !hasResults && lookups === 0}
             onClick={clear}
           >
             Clear
@@ -106,11 +121,11 @@ export function PilotLookup() {
         placeholder="Paste the Local member list"
         className={cn(
           'w-full resize-none rounded-md border border-border bg-background px-2 py-1.5 text-xs outline-none focus:h-20 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40',
-          result ? 'h-8' : 'h-20',
+          hasResults ? 'h-8' : 'h-20',
         )}
         spellCheck={false}
       />
-      {result ? <PilotResults result={result} danger={danger} rating={rating} /> : null}
+      {hasResults ? <PilotResults result={result} danger={danger} rating={ratings > 0} /> : null}
     </div>
   );
 }

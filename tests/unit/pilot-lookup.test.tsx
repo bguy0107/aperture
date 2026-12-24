@@ -93,23 +93,42 @@ describe('PilotLookup', () => {
     expect(document.activeElement).not.toBe(field());
   });
 
-  it('shows only the newest paste when replies arrive out of order', async () => {
-    const replies: ((id: number) => void)[] = [];
-    mocks.lookUp.mockImplementation(
-      () =>
-        new Promise((resolve) =>
-          replies.push((id) =>
-            resolve({ ok: true, data: { pilots: [{ characterId: id, name: `P${id}` }], notFound: [] } }),
-          ),
-        ),
-    );
+  const button = (label: string) =>
+    [...container.querySelectorAll('button')].find((b) => b.textContent === label)!;
+  const found = (...ids: number[]) => ({
+    ok: true,
+    data: { pilots: ids.map((id) => ({ characterId: id, name: `P${id}` })), notFound: [] },
+  });
+
+  it('empties the field and adds each paste to the list, re-ranked, until cleared', async () => {
+    mocks.lookUp.mockResolvedValueOnce(found(1, 2)).mockResolvedValueOnce(found(2, 3));
+    mocks.danger.mockImplementation(async (ids: number[]) => ({
+      ok: true,
+      data: { danger: Object.fromEntries(ids.map((id) => [id, id * 10])), rateLimited: false },
+    }));
     await paste('first');
+    expect(field().value).toBe('');
+    expect(order()).toEqual(['P2', 'P1']);
     await paste('second');
-    expect(field().value).toBe('second');
-    await act(async () => replies[1]!(2));
-    await act(async () => replies[0]!(1));
-    expect(container.textContent).toContain('P2');
-    expect(container.textContent).not.toContain('P1');
+    expect(order()).toEqual(['P3', 'P2', 'P1']);
+    await act(async () => button('Clear').click());
+    expect(order()).toEqual([]);
+  });
+
+  it('drops a reply that arrives after a clear', async () => {
+    let reply!: (value: unknown) => void;
+    mocks.lookUp.mockReturnValue(new Promise((resolve) => (reply = resolve)));
+    await paste('x');
+    await act(async () => button('Clear').click());
+    await act(async () => reply(found(1)));
+    expect(order()).toEqual([]);
+    expect(button('Look up')).toBeDefined();
+  });
+
+  it('gives the names back when a lookup fails', async () => {
+    mocks.lookUp.mockResolvedValue({ ok: false, error: 'down' });
+    await paste('Bob Smith');
+    expect(field().value).toBe('Bob Smith');
   });
 
   const pilots = (n: number) =>

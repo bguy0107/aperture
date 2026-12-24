@@ -7,14 +7,15 @@
 A labelled paste field with **Look up** and **Clear** buttons, then the pilot count, a list of pilots each with a `zKill` link button colored by danger, and any pasted names that match no character.
 
 ### Behaviour & Interactions
-- Pasting replaces the whole field, looks the list up at once, and drops focus from the field, so a followed character's jumps are not held off by it.
+- Pasting looks the list up at once, leaves the field empty, and drops focus from it, so a followed character's jumps are not held off by it.
+- Typed text is looked up with the **Look up** button, which also empties the field. A failed lookup puts its names back if the field is still empty.
+- Each lookup adds to the list: a pilot or unmatched name already there is not repeated, and a pilot's rating is refreshed.
+- **Clear** empties the field, the pilots and the unmatched names, and discards lookups in flight.
 - The field shrinks to one line while results are shown, and expands again on focus.
-- Typed or edited text is looked up with the **Look up** button.
-- Each lookup clears the previous results. Only the newest lookup's response is shown; clearing discards one in flight.
 - Names show as soon as they resolve; danger ratings follow in batches, and the list re-sorts as each batch lands.
-- Order is most dangerous to most snuggly, then pilots without a rating, then pilots with no zKillboard record. Ties keep the pasted order.
+- Order is most dangerous to most snuggly, then pilots without a rating, then pilots with no zKillboard record. Ties keep the order they were added in.
 - The button color runs from red (dangerous) through yellow to green (snuggly) and is neutral without a rating. Its tooltip and accessible name give the percentages.
-- Rating stops early when zKillboard rate-limits the server or a request fails, and covers only the first `PILOT_DANGER_MAX` pilots; the count line says how many are not rated.
+- Rating stops early when zKillboard rate-limits the server or a request fails, and covers only the first `PILOT_DANGER_MAX` pilots of a paste; the count line says how many are not rated.
 - Links open in a new tab.
 - The list lives in component state: it survives selecting another system and is lost on reload or when the panel unmounts.
 
@@ -24,4 +25,4 @@ A labelled paste field with **Look up** and **Clear** buttons, then the pilot co
 - `zkillboardCharacterUrl` (`@/lib/integrations/links`).
 
 ### Local State
-- `text`, `result: PilotLookupResult | null`, `danger` (rating by character id), `loading`, `rating`.
+- `text`, `result: PilotLookupResult`, `danger` (rating by character id), `lookups` and `ratings` (requests in flight).
