@@ -13,7 +13,7 @@ Pilots who share an alliance form one group, whatever their corporations. Pilots
 - `affiliations` — `PilotAffiliation` by character id; null or absent when unknown.
 - `rank` — a pilot's rank, higher first.
 
-**Returns:** Rows in rank order. A group stands where its highest-ranked pilot would, with its own pilots in rank order. Ties keep the order of `pilots`.
+**Returns:** Groups first, ordered by their highest-ranked pilot and each with its own pilots in rank order, then single pilots in rank order. Ties keep the order of `pilots`.
 
 ---
 

@@ -68,7 +68,7 @@ describe('groupPilots', () => {
   const shape = (rows: ReturnType<typeof groupPilots>) =>
     rows.map((r) => ('pilots' in r ? [r.kind, r.id, ...r.pilots.map((p) => p.characterId)] : r.characterId));
 
-  it('groups by alliance across corporations, else by corporation, ranked by the top pilot', () => {
+  it('groups by alliance across corporations, else by corporation, groups above single pilots', () => {
     const affiliations = {
       1: { corporationId: 10, allianceId: 99 },
       2: { corporationId: 20, allianceId: null },
@@ -80,9 +80,9 @@ describe('groupPilots', () => {
     const rank = { 1: 10, 2: 50, 3: 90, 4: 60, 5: 70, 6: 80 } as Record<number, number>;
     expect(shape(groupPilots(pilots, affiliations, (p) => rank[p.characterId]!))).toEqual([
       ['alliance', 99, 3, 1],
+      ['corporation', 20, 4, 2],
       6,
       5,
-      ['corporation', 20, 4, 2],
     ]);
   });
 

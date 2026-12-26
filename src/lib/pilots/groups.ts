@@ -10,9 +10,9 @@ export type PilotRow = PilotGroup | PilotMatch;
 const isNpcCorporation = (id: number) => id >= 1_000_000 && id < 2_000_000;
 
 /**
- * Group pilots by alliance, or by corporation for those in none, and rank the
- * rows: a group stands where its highest-ranked pilot would. Ties keep the
- * order of `pilots`. A pilot of an NPC corporation or of unknown affiliation is
+ * Group pilots by alliance, or by corporation for those in none. Groups come
+ * first, ranked by their highest-ranked pilot, then single pilots by rank. Ties
+ * keep the order of `pilots`. A pilot of an NPC corporation or of unknown affiliation is
  * never grouped.
  */
 export function groupPilots(
@@ -47,5 +47,9 @@ export function groupPilots(
     groups.set(id, created);
     rows.push(created);
   }
-  return rows.map((row) => ('pilots' in row && row.pilots.length === 1 ? row.pilots[0]! : row));
+  const isShared = (row: PilotRow) => 'pilots' in row && row.pilots.length > 1;
+  const singles = rows
+    .filter((row) => !isShared(row))
+    .map((row) => ('pilots' in row ? row.pilots[0]! : row));
+  return [...rows.filter(isShared), ...singles];
 }
