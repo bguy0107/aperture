@@ -155,7 +155,7 @@ function SkyhookRow({ skyhook, now }: { skyhook: NearbySkyhook; now: number }) {
         </span>
         <span className="shrink-0 font-mono">{skyhook.jumps}j</span>
       </div>
-      <div className="flex justify-between gap-2 text-muted-foreground">
+      <div className="flex flex-wrap justify-between gap-x-2 text-muted-foreground">
         <span className={open ? 'text-emerald-500' : undefined}>
           {open ? `Open, ${duration(until - now)} left` : `Opens in ${duration(from - now)}`}
         </span>

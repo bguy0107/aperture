@@ -17,19 +17,25 @@ export function IntelModule({
 }) {
   return (
     <Card size="sm">
-      <CardContent className="flex flex-col gap-3 text-xs">
+      <CardContent className="@container text-xs">
         {!system ? (
           <p className="text-muted-foreground">Select a system to see intel.</p>
         ) : (
-          <>
-            <SystemMeta system={system} />
-            <SovereigntyBlock intel={intel} />
-            <FactionWarBlock intel={intel} />
-            <IncursionBlock intel={intel} />
-            <ScoutBlock intel={intel} />
-            {system.security === '0.0' ? <SkyhookBlock systemId={system.systemId} /> : null}
-            {intel ? <ExternalLinks links={intel.links} /> : null}
-          </>
+          <div className="flex flex-col gap-3 @xs:flex-row @xs:gap-4">
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+              <SystemMeta system={system} />
+              <SovereigntyBlock intel={intel} />
+              <FactionWarBlock intel={intel} />
+              <IncursionBlock intel={intel} />
+              <ScoutBlock intel={intel} />
+              {intel ? <ExternalLinks links={intel.links} /> : null}
+            </div>
+            {system.security === '0.0' ? (
+              <div className="min-w-0 flex-1">
+                <SkyhookBlock systemId={system.systemId} />
+              </div>
+            ) : null}
+          </div>
         )}
       </CardContent>
     </Card>

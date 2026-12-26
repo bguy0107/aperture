@@ -21,7 +21,7 @@ Compact sidebar card with system metadata, sovereignty, faction warfare, incursi
 - **Security** shows the numeric `trueSec` (e.g. `0.4`) colour-coded by `trueSecColor` for k-space; for WH/Pochven/Abyssal (no `trueSec`) it shows the `security` label coloured by `systemClassColor`.
 - **Sovereignty / FW** prefer the resolved entity name (alliance → corp → faction precedence for sov), falling back to `Alliance <id>` / `Faction <id>` only until the name cache warms.
 - **Incursion** block renders only when the selected system is in an active incursion; shows faction, state, influence %, a `Staging` marker for the staging system, and `Boss spawned` when `has_boss`.
-- **Raidable skyhooks** renders only when the selected system is null-sec.
+- **Raidable skyhooks** renders only when the selected system is null-sec. It sits in a right-hand column beside the rest of the intel, or below it when the panel is too narrow for two columns.
 
 ### Depends On
 - `SkyhookBlock` - the nearby-skyhook list.
