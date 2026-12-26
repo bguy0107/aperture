@@ -13,7 +13,7 @@
 | connections | MapConnectionEdge[] | yes | Every connection on the map |
 | homeMapSystemId | string \| null | yes | The map's Home, which chains branch from |
 | pilots | MapPilot[] | yes | Every pilot reported on the map |
-| onPilotEvents | (payloads: MapEventPayload[]) => void | yes | Applies the events an add or clear committed |
+| onPilotEvents | (payloads: MapEventPayload[]) => void | yes | Applies the events an add, remove or clear committed |
 
 ### Renders
 A card with the pilot count, **Add** and **Clear** buttons and a paste field, then the pilots, each with their portrait and a `zKill` link button colored by danger, with those who share an alliance or corporation nested under its name, and any names from this viewer's latest paste that match no character. The panel's title, which names the chain, lives in the dashboard panel's tab (`pilotIntelTitle`).
@@ -26,6 +26,7 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 - Typed text is added with the **Add** button, which also empties the field. A failed add puts its names back if the field is still empty.
 - A pilot reported more than once in a chain is listed once.
 - **Clear** empties the field and removes the chain's pilots for everyone; other chains keep theirs. It is disabled while an add is in flight.
+- Right-clicking a pilot, inside a group or not, offers to remove them; right-clicking a group's header offers to remove all its listed pilots. Either applies to this chain, for everyone, wherever in it they were reported. Adding a removed pilot again lists them again.
 - The field shrinks to one line while results are shown, and expands again on focus.
 - Each viewer fetches danger ratings for the pilots they are shown, in batches, and the list re-sorts as each batch lands. Ratings already fetched are kept across chains.
 - Two or more pilots of one alliance are nested in a group named after it; pilots in no alliance are grouped by player corporation the same way (`groupPilots`). Everyone else is listed on their own. Pilots show ungrouped until their affiliation arrives, or if it cannot be looked up.
@@ -38,7 +39,7 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 
 ### Emits / Calls
 - `addPilotsOnServer`, `removePilotsOnServer` (`@/lib/map/client`) — failures are toasted there.
-- `onPilotEvents(payloads)` — after a successful add or clear.
+- `onPilotEvents(payloads)` — after a successful add, remove or clear.
 - `fetchPilotDangerOnServer` (`@/lib/pilots/client`), one batch at a time.
 - `fetchPilotAffiliationsOnServer` (`@/lib/pilots/client`), for listed pilots not looked up yet. A failure is retried when the list changes or this viewer adds pilots.
 - `ccpImageUrl`, `zkillboardCharacterUrl` (`@/lib/integrations/links`).
@@ -46,6 +47,7 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 ### Depends On
 - `homeBranch` (`@/lib/map/subchainGraph`), `groupPilots` (`@/lib/pilots/groups`).
 - `GroupPopup` — the popup on a group's header, about the whole corporation or alliance.
+- `RemoveMenu` — the right-click menu on each row.
 - `PilotPopup` — each pilot's portrait and name, with their ship and last-kill popup.
 
 ### Local State

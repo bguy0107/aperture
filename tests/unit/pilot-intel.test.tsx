@@ -183,7 +183,7 @@ describe('PilotIntelModule', () => {
   const field = () => container.querySelector('textarea')!;
   const button = (label: string) =>
     [...container.querySelectorAll('button')].find((b) => b.textContent === label)!;
-  const order = () => [...container.querySelectorAll('li > button:not([aria-expanded]) > img + span')].map((e) => e.textContent);
+  const order = () => [...container.querySelectorAll('li button:not([aria-expanded]) > img + span')].map((e) => e.textContent);
   const link = (name: string) =>
     [...container.querySelectorAll('a')].find((a) => a.getAttribute('aria-label')!.startsWith(name))!;
 
@@ -369,5 +369,42 @@ describe('PilotIntelModule', () => {
     await close();
     await open();
     expect(mocks.combat).toHaveBeenCalledTimes(2);
+  });
+
+  it('removes a pilot or a whole group from the chain on right-click', async () => {
+    mocks.affiliations.mockResolvedValue({
+      ok: true,
+      data: {
+        affiliations: {
+          1: { corporationId: 10, allianceId: 99 },
+          2: { corporationId: 11, allianceId: 99 },
+        },
+        names: { 99: 'Test Alliance' },
+      },
+    });
+    mocks.remove.mockResolvedValue({ ok: true, data: ['gone'] });
+    // Pilot 3 is reported twice in this chain and once in another.
+    await show('2', [...pilots(3), pilot(3, '4'), pilot(3, '3')]);
+    const choose = async (text: string, item: string) => {
+      const target = [...container.querySelectorAll('button')].find((b) =>
+        b.textContent!.startsWith(text),
+      )!;
+      await act(async () => {
+        target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      const option = [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find(
+        (e) => e.textContent === item,
+      )!;
+      await act(async () => {
+        option.click();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+    };
+    await choose('P3', 'Remove P3');
+    expect(mocks.remove).toHaveBeenLastCalledWith({ mapId: '7', pilotIds: ['23', '43'] });
+    await choose('Test Alliance', 'Remove Test Alliance (2 pilots)');
+    expect(mocks.remove).toHaveBeenLastCalledWith({ mapId: '7', pilotIds: ['21', '22'] });
+    expect(onPilotEvents).toHaveBeenLastCalledWith(['gone']);
   });
 });

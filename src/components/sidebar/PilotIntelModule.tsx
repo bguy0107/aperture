@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { GroupPopup } from '@/components/sidebar/GroupPopup';
 import { PilotPopup } from '@/components/sidebar/PilotPopup';
+import { RemoveMenu } from '@/components/sidebar/RemoveMenu';
 import { ccpImageUrl, zkillboardCharacterUrl } from '@/lib/integrations/links';
 import { addPilotsOnServer, removePilotsOnServer } from '@/lib/map/client';
 import { homeBranch } from '@/lib/map/subchainGraph';
@@ -172,6 +173,14 @@ export function PilotIntelModule({
     if (response.ok) onPilotEvents(response.data);
   }
 
+  /** Every report of these pilots in the chain goes, or they would stay listed. */
+  async function remove(removed: PilotMatch[]) {
+    const ids = new Set(removed.map((p) => p.characterId));
+    const pilotIds = inChain.filter((p) => ids.has(p.characterId)).map((p) => p.id);
+    const response = await removePilotsOnServer({ mapId, pilotIds });
+    if (response.ok) onPilotEvents(response.data);
+  }
+
   const hasResults = listed.length > 0 || notFound.length > 0;
 
   return (
@@ -222,6 +231,7 @@ export function PilotIntelModule({
             danger={danger}
             affiliations={affiliations}
             names={names}
+            onRemove={(removed) => void remove(removed)}
           />
         ) : null}
       </CardContent>
@@ -273,12 +283,14 @@ function PilotResults({
   danger,
   affiliations,
   names,
+  onRemove,
 }: {
   listed: PilotMatch[];
   notFound: string[];
   danger: DangerById;
   affiliations: Record<number, PilotAffiliation | null>;
   names: Record<number, string>;
+  onRemove: (pilots: PilotMatch[]) => void;
 }) {
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const rows = groupPilots(listed, affiliations, (p) => dangerRank(danger[p.characterId]));
@@ -308,11 +320,12 @@ function PilotResults({
                 danger={danger}
                 expanded={expanded.has(row.id)}
                 onToggle={() => toggle(row.id)}
+                onRemove={onRemove}
               />
             ) : (
               <Fragment key={row.characterId}>
                 {i > 0 && i === firstSingle ? <SinglePilotsDivider /> : null}
-                <PilotRow pilot={row} value={danger[row.characterId]} />
+                <PilotRow pilot={row} value={danger[row.characterId]} onRemove={onRemove} />
               </Fragment>
             ),
           )}
@@ -339,58 +352,71 @@ function GroupRow({
   danger,
   expanded,
   onToggle,
+  onRemove,
 }: {
   group: PilotGroup;
   name: string;
   danger: DangerById;
   expanded: boolean;
   onToggle: () => void;
+  onRemove: (pilots: PilotMatch[]) => void;
 }) {
   // Pilots come ranked, so the first is the group's most dangerous.
   const highest = danger[group.pilots[0]!.characterId];
   return (
     <li className="flex flex-col gap-1">
-      <GroupPopup
-        group={group}
-        name={name}
-        trigger={
-          <button
-            type="button"
-            aria-expanded={expanded}
-            onClick={onToggle}
-            className="flex items-center gap-1 rounded text-left font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
-          >
-            <ChevronRight
-              className={cn('size-3 shrink-0 transition-transform', expanded && 'rotate-90')}
-              aria-hidden
-            />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={ccpImageUrl(
-                group.kind === 'alliance' ? 'alliances' : 'corporations',
-                group.id,
-                'logo',
-                64,
-              )}
-              alt=""
-              loading="lazy"
-              className="mr-1 size-6 shrink-0 rounded-sm bg-muted"
-            />
-            <span className="truncate">{name}</span>
-            <span
-              style={dangerStyle(highest)}
-              title={`Most dangerous pilot: ${dangerLabel(highest)}`}
-              className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5"
+      <RemoveMenu
+        label={`Remove ${name} (${group.pilots.length} pilots)`}
+        onRemove={() => onRemove(group.pilots)}
+        render={<div className="flex flex-col" />}
+      >
+        <GroupPopup
+          group={group}
+          name={name}
+          trigger={
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={onToggle}
+              className="flex items-center gap-1 rounded text-left font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
             >
-              {group.pilots.length} pilots
-            </span>
-          </button>
-        }
-      />
+              <ChevronRight
+                className={cn('size-3 shrink-0 transition-transform', expanded && 'rotate-90')}
+                aria-hidden
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={ccpImageUrl(
+                  group.kind === 'alliance' ? 'alliances' : 'corporations',
+                  group.id,
+                  'logo',
+                  64,
+                )}
+                alt=""
+                loading="lazy"
+                className="mr-1 size-6 shrink-0 rounded-sm bg-muted"
+              />
+              <span className="truncate">{name}</span>
+              <span
+                style={dangerStyle(highest)}
+                title={`Most dangerous pilot: ${dangerLabel(highest)}`}
+                className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5"
+              >
+                {group.pilots.length} pilots
+              </span>
+            </button>
+          }
+        />
+      </RemoveMenu>
       {expanded ? (
         <ul className="ml-1.5 flex flex-col gap-1 border-l border-border pl-2.5">
           {group.pilots.map((pilot) => (
-            <PilotRow key={pilot.characterId} pilot={pilot} value={danger[pilot.characterId]} />
+            <PilotRow
+              key={pilot.characterId}
+              pilot={pilot}
+              value={danger[pilot.characterId]}
+              onRemove={onRemove}
+            />
           ))}
         </ul>
       ) : null}
@@ -398,9 +424,21 @@ function GroupRow({
   );
 }
 
-function PilotRow({ pilot, value }: { pilot: PilotMatch; value: number | null | undefined }) {
+function PilotRow({
+  pilot,
+  value,
+  onRemove,
+}: {
+  pilot: PilotMatch;
+  value: number | null | undefined;
+  onRemove: (pilots: PilotMatch[]) => void;
+}) {
   return (
-    <li className="flex items-center justify-between gap-2">
+    <RemoveMenu
+      label={`Remove ${pilot.name}`}
+      onRemove={() => onRemove([pilot])}
+      render={<li className="flex items-center justify-between gap-2" />}
+    >
       <PilotPopup pilot={pilot} />
       <a
         href={zkillboardCharacterUrl(pilot.characterId)}
@@ -414,6 +452,6 @@ function PilotRow({ pilot, value }: { pilot: PilotMatch; value: number | null | 
         zKill
         <ExternalLink className="size-3" />
       </a>
-    </li>
+    </RemoveMenu>
   );
 }
