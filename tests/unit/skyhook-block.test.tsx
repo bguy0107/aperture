@@ -20,6 +20,9 @@ const hook = (over: Partial<NearbySkyhook>): NearbySkyhook => ({
   ...over,
 });
 
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('sonner', () => ({ toast }));
+
 const fetchMock = vi.fn();
 let root: Root;
 let host: HTMLElement;
@@ -104,6 +107,30 @@ describe('SkyhookBlock', () => {
     await advance(1);
     expect(host.querySelectorAll('li')).toHaveLength(1);
     expect(host.textContent).toContain('Failed to load skyhooks.');
+  });
+
+  it.each([true, false])('copies the system name on right-click (allowed: %s)', async (allowed) => {
+    toast.success.mockReset();
+    toast.error.mockReset();
+    const writeText = vi.fn(() => (allowed ? Promise.resolve() : Promise.reject(new Error('no'))));
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    reply({ skyhooks: [hook({})] });
+    await show();
+    await act(async () => {
+      host
+        .querySelector('li')!
+        .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    const item = document.querySelector<HTMLElement>('[role=menuitem]')!;
+    expect(item.textContent).toBe('Copy system name');
+    await act(async () => {
+      item.click();
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(writeText).toHaveBeenCalledWith('1DQ1-A');
+    expect(toast.success).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    expect(toast.error).toHaveBeenCalledTimes(allowed ? 0 : 1);
   });
 
   it('warns about a stale or missing feed instead of reporting none', async () => {

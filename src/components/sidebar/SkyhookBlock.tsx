@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ContextMenu } from '@base-ui/react/context-menu';
+import { Copy } from 'lucide-react';
+import { toast } from 'sonner';
 import { persisted } from '@/components/map/useMapHeatmap';
+import { MenuItem } from '@/components/ui/menu';
 import {
   Select,
   SelectContent,
@@ -147,24 +151,47 @@ function SkyhookRow({ skyhook, now }: { skyhook: NearbySkyhook; now: number }) {
   const planetType =
     skyhook.planetTypeId === null ? undefined : REAGENT_PLANETS[skyhook.planetTypeId];
   return (
-    <li className="flex flex-col">
-      <div className="flex justify-between gap-2">
-        <span className="truncate">
-          {skyhook.planetName ?? skyhook.systemName}
-          {planetType ? <span className="text-muted-foreground"> · {planetType}</span> : null}
-        </span>
-        <span className="shrink-0 font-mono">{skyhook.jumps}j</span>
-      </div>
-      <div className="flex flex-wrap justify-between gap-x-2 text-muted-foreground">
-        <span className={open ? 'text-emerald-500' : undefined}>
-          {open ? `Open, ${duration(until - now)} left` : `Opens in ${duration(from - now)}`}
-        </span>
-        <span className="shrink-0 font-mono" title="Raid window, EVE time">
-          {eveTime(skyhook.raidableFrom)}–{eveTime(skyhook.raidableUntil)}
-        </span>
-      </div>
-    </li>
+    <ContextMenu.Root>
+      <ContextMenu.Trigger render={<li className="flex flex-col" />}>
+        <div className="flex justify-between gap-2">
+          <span className="truncate">
+            {skyhook.planetName ?? skyhook.systemName}
+            {planetType ? <span className="text-muted-foreground"> · {planetType}</span> : null}
+          </span>
+          <span className="shrink-0 font-mono">{skyhook.jumps}j</span>
+        </div>
+        <div className="flex flex-wrap justify-between gap-x-2 text-muted-foreground">
+          <span className={open ? 'text-emerald-500' : undefined}>
+            {open ? `Open, ${duration(until - now)} left` : `Opens in ${duration(from - now)}`}
+          </span>
+          <span className="shrink-0 font-mono" title="Raid window, EVE time">
+            {eveTime(skyhook.raidableFrom)}–{eveTime(skyhook.raidableUntil)}
+          </span>
+        </div>
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Positioner className="z-50 outline-none">
+          <ContextMenu.Popup className="min-w-40 rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-md">
+            <MenuItem
+              icon={<Copy className="size-3.5" />}
+              onClick={() => void copySystemName(skyhook.systemName)}
+            >
+              Copy system name
+            </MenuItem>
+          </ContextMenu.Popup>
+        </ContextMenu.Positioner>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
   );
+}
+
+async function copySystemName(name: string) {
+  try {
+    await navigator.clipboard.writeText(name);
+    toast.success(`Copied ${name}.`);
+  } catch {
+    toast.error('Could not copy the system name.');
+  }
 }
 
 /** `1h 05m`, `42m`, or `<1m`. */

@@ -17,10 +17,11 @@ A heading with a range picker, then one entry per skyhook: planet name (system n
 - The list covers only skyhooks that are open or open soon, because that is all the ESI feed carries.
 - Reloads every minute, and counts down in between. A skyhook drops off the list when its window closes.
 - A list is only shown for the system and range it was loaded for. If a reload fails, the list stays, with the error above it.
+- Right-clicking or long-pressing an entry offers **Copy system name**, which copies the system's name without the planet number and confirms with a toast.
 - Warns when the feed hasn't been refreshed for a while, and says so when it never has.
 
 ### Emits / Calls
 - `GET /api/system/[systemId]/skyhooks?jumps=`
 
 ### Depends On
-- `persisted` (`@/components/map/useMapHeatmap`), `SKYHOOK_RANGES` / `DEFAULT_SKYHOOK_RANGE` (`@/lib/map/skyhookRange`), `Select`.
+- `persisted` (`@/components/map/useMapHeatmap`), `SKYHOOK_RANGES` / `DEFAULT_SKYHOOK_RANGE` (`@/lib/map/skyhookRange`), `Select`, `MenuItem`, `@base-ui/react/context-menu`, `sonner`.
