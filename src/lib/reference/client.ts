@@ -2,7 +2,7 @@
 
 import { requestJson, type FetchResult } from '@/lib/http/fetchJson';
 import type { WormholeJumpInfoRow } from '@/lib/eve/wormholeJumpInfo';
-import type { ScanTypeRow } from '@/lib/eve/shipTypes';
+import type { ScanTypeRow, ShipOption } from '@/lib/eve/shipTypes';
 
 /**
  * Browser-side fetches for the app's static SDE reference catalogs. Each is
@@ -20,6 +20,17 @@ export async function fetchWormholeJumpInfo(): Promise<FetchResult<WormholeJumpI
     '/api/reference/wormholes',
   );
   if (result.ok) jumpInfoCache = result.data;
+  return result;
+}
+
+let shipsCache: ShipOption[] | null = null;
+
+/** Every ship players can fly, by name. */
+export async function fetchShips(): Promise<FetchResult<ShipOption[]>> {
+  if (shipsCache) return { ok: true, data: shipsCache };
+  const result = await requestJson<FetchResult<ShipOption[]>>('GET', '/api/reference/ships');
+  // An empty catalog means the SDE isn't ingested yet, so it is asked for again.
+  if (result.ok && result.data.length > 0) shipsCache = result.data;
   return result;
 }
 

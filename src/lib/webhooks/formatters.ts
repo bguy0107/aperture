@@ -206,6 +206,8 @@ export function describeMapEvent(event: MapEventPayload, ctx: WebhookEventContex
       const count = event.pilots.length === 1 ? '1 pilot' : `${event.pilots.length} pilots`;
       return `listed ${count} seen in **${ctx.systemName ?? 'a system'}**`;
     }
+    case 'pilot.updated':
+      return `set the ship of pilot **${event.name}** to **${event.shipName ?? 'Unknown'}**`;
     case 'pilot.removed':
       return `cleared ${event.ids.length === 1 ? '1 pilot' : `${event.ids.length} pilots`} from a chain's list`;
     case 'map.create':

@@ -554,6 +554,13 @@
       "when": 1798153502112,
       "tag": "0079_map_pilots",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798253010363,
+      "tag": "0080_pilot_current_ship",
+      "breakpoints": true
     }
   ]
 }

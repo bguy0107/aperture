@@ -1,7 +1,8 @@
 import 'server-only';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { apMapPilot, apMapSystem } from '@/db/schema';
+import { findShip } from '@/lib/eve/shipTypes';
 import type { MapEventPayload } from '@/lib/realtime/protocol';
 import type { PilotMatch } from '@/lib/pilots/resolvePilots';
 import { commitMapEvent } from './core';
@@ -95,6 +96,60 @@ export function addPilots(input: {
       if (result.ok) payloads.push(result.data);
     }
     return payloads;
+  });
+}
+
+/**
+ * Set the ship one pilot is flying, on all of the given reports of them. Null
+ * makes it unknown. Reports already naming that ship, or on another map, are
+ * left alone.
+ */
+export async function setPilotShip(input: {
+  mapId: bigint;
+  characterId: bigint | null;
+  pilotIds: bigint[];
+  shipTypeId: number | null;
+}): Promise<PilotMutationResult> {
+  const { shipTypeId } = input;
+  const ship = shipTypeId === null ? null : await findShip(shipTypeId);
+  if (shipTypeId !== null && !ship) return { ok: false, error: 'That is not an EVE ship.' };
+
+  return inTransaction(async (tx) => {
+    if (input.pilotIds.length === 0) return [];
+    const rows = await tx
+      .update(apMapPilot)
+      .set({ shipTypeId })
+      .where(
+        and(
+          eq(apMapPilot.mapId, input.mapId),
+          inArray(apMapPilot.id, input.pilotIds),
+          sql`${apMapPilot.shipTypeId} is distinct from ${shipTypeId}`,
+        ),
+      )
+      .returning({
+        id: apMapPilot.id,
+        eveCharacterId: apMapPilot.eveCharacterId,
+        name: apMapPilot.name,
+      });
+    const [first] = rows;
+    if (!first) return [];
+    if (rows.some((row) => row.eveCharacterId !== first.eveCharacterId)) {
+      throw new Error('A ship is set for one pilot at a time.');
+    }
+
+    const result = await commitMapEvent({
+      mapId: input.mapId,
+      characterId: input.characterId,
+      kind: 'pilot.updated',
+      tx,
+      mutate: async () => ({
+        ids: rows.map((row) => row.id.toString()),
+        name: first.name,
+        shipTypeId,
+        shipName: ship?.name ?? null,
+      }),
+    });
+    return result.ok ? [result.data] : [];
   });
 }
 

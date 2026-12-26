@@ -28,7 +28,7 @@ const CATEGORY_KINDS: Record<AuditEventCategory, MapEventKind[]> = {
   connection: ['connection.create', 'connection.update', 'connection.delete'],
   signature: ['signature.create', 'signature.update', 'signature.delete'],
   note: ['note.created', 'note.updated', 'note.deleted'],
-  pilot: ['pilot.added', 'pilot.removed'],
+  pilot: ['pilot.added', 'pilot.updated', 'pilot.removed'],
   map: ['map.create', 'map.update', 'map.delete', 'map.restore', 'map.purge'],
   access: [
     'access.granted',

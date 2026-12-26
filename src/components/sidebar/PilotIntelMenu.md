@@ -1,14 +1,15 @@
-## RemoveMenu
+## PilotIntelMenu
 
-**Purpose:** Right-click menu with a single remove action, for the rows of the Pilot Intel panel.
-**File:** `src/components/sidebar/RemoveMenu.tsx`
+**Purpose:** Right-click menu for the rows of the Pilot Intel panel.
+**File:** `src/components/sidebar/PilotIntelMenu.tsx`
 
 ### Props
 
 | Prop | Type | Required | Description |
 |---|---|---|---|
-| label | string | yes | Text of the action |
-| onRemove | () => void | yes | Called when it is chosen |
+| removeLabel | string | yes | Text of the remove action |
+| onRemove | () => void | yes | Called when removal is chosen |
+| onSetShip | () => void | no | Called when **Set Current Ship** is chosen; without it that action is not offered |
 | render | ReactElement | yes | Element the menu's area renders as |
 | children | ReactNode | yes | Contents of that area |
 

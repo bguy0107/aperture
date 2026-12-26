@@ -5,10 +5,15 @@ import { ChevronRight, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { GroupPopup } from '@/components/sidebar/GroupPopup';
+import { PilotIntelMenu } from '@/components/sidebar/PilotIntelMenu';
 import { PilotPopup } from '@/components/sidebar/PilotPopup';
-import { RemoveMenu } from '@/components/sidebar/RemoveMenu';
+import { SetShipDialog } from '@/components/sidebar/SetShipDialog';
 import { ccpImageUrl, zkillboardCharacterUrl } from '@/lib/integrations/links';
-import { addPilotsOnServer, removePilotsOnServer } from '@/lib/map/client';
+import {
+  addPilotsOnServer,
+  removePilotsOnServer,
+  setPilotShipOnServer,
+} from '@/lib/map/client';
 import { homeBranch } from '@/lib/map/subchainGraph';
 import { fetchPilotAffiliationsOnServer, fetchPilotDangerOnServer } from '@/lib/pilots/client';
 import { groupPilots, type PilotGroup } from '@/lib/pilots/groups';
@@ -115,6 +120,7 @@ export function PilotIntelModule({
   const [text, setText] = useState('');
   const [adding, setAdding] = useState(0);
   const [clearing, setClearing] = useState(false);
+  const [shipFor, setShipFor] = useState<PilotMatch | null>(null);
   const [unmatched, setUnmatched] = useState<{ mapSystemId: string; names: string[] } | null>(null);
 
   const mapSystemId = system?.id ?? null;
@@ -131,6 +137,12 @@ export function PilotIntelModule({
     const byCharacter = new Map<number, PilotMatch>();
     for (const p of inChain) if (!byCharacter.has(p.characterId)) byCharacter.set(p.characterId, p);
     return [...byCharacter.values()];
+  }, [inChain]);
+  // Reporting a pilot again leaves the new report without a ship, so the latest known one stands.
+  const ships = useMemo(() => {
+    const byCharacter: Record<number, string> = {};
+    for (const p of inChain) if (p.shipName !== null) byCharacter[p.characterId] = p.shipName;
+    return byCharacter;
   }, [inChain]);
   const notFound = unmatched && chain.has(unmatched.mapSystemId) ? unmatched.names : [];
   const { danger, rating, retry: retryDanger } = useDanger(listed);
@@ -186,11 +198,23 @@ export function PilotIntelModule({
     if (response.ok) onPilotEvents(response.data);
   }
 
-  /** Every report of these pilots in the chain goes, or they would stay listed. */
+  /** Every report of `pilots` in the chain: acting on only one would leave the others showing. */
+  function reportIds(pilots: PilotMatch[]) {
+    const ids = new Set(pilots.map((p) => p.characterId));
+    return inChain.filter((p) => ids.has(p.characterId)).map((p) => p.id);
+  }
+
   async function remove(removed: PilotMatch[]) {
-    const ids = new Set(removed.map((p) => p.characterId));
-    const pilotIds = inChain.filter((p) => ids.has(p.characterId)).map((p) => p.id);
-    const response = await removePilotsOnServer({ mapId, pilotIds });
+    const response = await removePilotsOnServer({ mapId, pilotIds: reportIds(removed) });
+    if (response.ok) onPilotEvents(response.data);
+  }
+
+  async function setShip(pilot: PilotMatch, shipTypeId: number | null) {
+    const response = await setPilotShipOnServer({
+      mapId,
+      pilotIds: reportIds([pilot]),
+      shipTypeId,
+    });
     if (response.ok) onPilotEvents(response.data);
   }
 
@@ -249,7 +273,17 @@ export function PilotIntelModule({
             danger={danger}
             affiliations={affiliations}
             names={names}
+            ships={ships}
             onRemove={(removed) => void remove(removed)}
+            onSetShip={setShipFor}
+          />
+        ) : null}
+        {shipFor ? (
+          <SetShipDialog
+            pilotName={shipFor.name}
+            shipName={ships[shipFor.characterId] ?? null}
+            onSet={(shipTypeId) => void setShip(shipFor, shipTypeId)}
+            onClose={() => setShipFor(null)}
           />
         ) : null}
       </CardContent>
@@ -300,13 +334,17 @@ function PilotResults({
   danger,
   affiliations,
   names,
+  ships,
   onRemove,
+  onSetShip,
 }: {
   listed: PilotMatch[];
   danger: DangerById;
   affiliations: Record<number, PilotAffiliation | null>;
   names: Record<number, string>;
+  ships: Record<number, string>;
   onRemove: (pilots: PilotMatch[]) => void;
+  onSetShip: (pilot: PilotMatch) => void;
 }) {
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const rows = groupPilots(listed, affiliations, (p) => dangerRank(danger[p.characterId]));
@@ -336,12 +374,20 @@ function PilotResults({
                 danger={danger}
                 expanded={expanded.has(row.id)}
                 onToggle={() => toggle(row.id)}
+                ships={ships}
                 onRemove={onRemove}
+                onSetShip={onSetShip}
               />
             ) : (
               <Fragment key={row.characterId}>
                 {i > 0 && i === firstSingle ? <SinglePilotsDivider /> : null}
-                <PilotRow pilot={row} value={danger[row.characterId]} onRemove={onRemove} />
+                <PilotRow
+                  pilot={row}
+                  value={danger[row.characterId]}
+                  ships={ships}
+                  onRemove={onRemove}
+                  onSetShip={onSetShip}
+                />
               </Fragment>
             ),
           )}
@@ -365,21 +411,25 @@ function GroupRow({
   danger,
   expanded,
   onToggle,
+  ships,
   onRemove,
+  onSetShip,
 }: {
   group: PilotGroup;
   name: string;
   danger: DangerById;
   expanded: boolean;
   onToggle: () => void;
+  ships: Record<number, string>;
   onRemove: (pilots: PilotMatch[]) => void;
+  onSetShip: (pilot: PilotMatch) => void;
 }) {
   // Pilots come ranked, so the first is the group's most dangerous.
   const highest = danger[group.pilots[0]!.characterId];
   return (
     <li className="flex flex-col gap-1">
-      <RemoveMenu
-        label={`Remove ${name} (${group.pilots.length} pilots)`}
+      <PilotIntelMenu
+        removeLabel={`Remove ${name} (${group.pilots.length} pilots)`}
         onRemove={() => onRemove(group.pilots)}
         render={<div className="flex flex-col" />}
       >
@@ -420,7 +470,7 @@ function GroupRow({
             </button>
           }
         />
-      </RemoveMenu>
+      </PilotIntelMenu>
       {expanded ? (
         <ul className="ml-1.5 flex flex-col gap-1 border-l border-border pl-2.5">
           {group.pilots.map((pilot) => (
@@ -428,7 +478,9 @@ function GroupRow({
               key={pilot.characterId}
               pilot={pilot}
               value={danger[pilot.characterId]}
+              ships={ships}
               onRemove={onRemove}
+              onSetShip={onSetShip}
             />
           ))}
         </ul>
@@ -440,19 +492,24 @@ function GroupRow({
 function PilotRow({
   pilot,
   value,
+  ships,
   onRemove,
+  onSetShip,
 }: {
   pilot: PilotMatch;
   value: number | null | undefined;
+  ships: Record<number, string>;
   onRemove: (pilots: PilotMatch[]) => void;
+  onSetShip: (pilot: PilotMatch) => void;
 }) {
   return (
-    <RemoveMenu
-      label={`Remove ${pilot.name}`}
+    <PilotIntelMenu
+      removeLabel={`Remove ${pilot.name}`}
       onRemove={() => onRemove([pilot])}
+      onSetShip={() => onSetShip(pilot)}
       render={<li className="flex items-center justify-between gap-2" />}
     >
-      <PilotPopup pilot={pilot} />
+      <PilotPopup pilot={pilot} shipName={ships[pilot.characterId] ?? null} />
       <a
         href={zkillboardCharacterUrl(pilot.characterId)}
         target="_blank"
@@ -465,6 +522,6 @@ function PilotRow({
         zKill
         <ExternalLink className="size-3" />
       </a>
-    </RemoveMenu>
+    </PilotIntelMenu>
   );
 }

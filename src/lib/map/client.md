@@ -33,8 +33,8 @@ PATCH. Intended to be called optimistically (apply locally first, then commit/ro
 ### removeSystemOnServer({ mapId, mapSystemId }): Promise<ActionResult<MapEventPayload>>
 DELETE. Optimistic.
 
-### addPilotsOnServer({ mapId, mapSystemId, text }) / removePilotsOnServer({ mapId, pilotIds })
-POST / DELETE `/api/map/{mapId}/pilots`. Add a pasted Local member list to a system, or take listed pilots off. One call can commit several events, so both return `FetchResult`s holding every committed payload rather than an `ActionResult`.
+### addPilotsOnServer({ mapId, mapSystemId, text }) / setPilotShipOnServer({ mapId, pilotIds, shipTypeId }) / removePilotsOnServer({ mapId, pilotIds })
+POST / PATCH / DELETE `/api/map/{mapId}/pilots`. Add a pasted Local member list to a system, set the ship one pilot is flying (null for unknown), or take listed pilots off. One call can commit several events, so all return `FetchResult`s holding every committed payload rather than an `ActionResult`.
 
 ---
 

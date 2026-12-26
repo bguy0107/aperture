@@ -29,7 +29,8 @@ Dispatches on `payload.kind` and returns a new `MapViewData` without mutating th
 - `note.created` — upserts the full note body into `state.notes` (existence-checked by `id`).
 - `note.updated` — merges the patch into the matching note by id. `title`, `lastEditedByCharacterId`, `lastEditedByName`, `updatedAt` always apply (they always ride the event); `content`, `severity`, `locked`, `positionX`, `positionY` apply only when present.
 - `note.deleted` — removes the note by id.
-- `pilot.added` — appends the event's pilots to `state.pilots`, skipping ids already there.
+- `pilot.added` — appends the event's pilots to `state.pilots`, skipping ids already there. Their ship is unknown.
+- `pilot.updated` — sets the ship of the pilots with the event's ids.
 - `pilot.removed` — removes pilots by id. `system.removed` also drops the pilots reported in that system.
 - `map.create`, `map.delete`, `map.restore`, `map.purge` — return `state` unchanged. The last two are admin-only events; non-admin viewers never see a soft-deleted map open, so there is no canvas state to reconcile.
 - `access.granted`, `access.revoked` — return `state` unchanged. Per-title feature-delegation grants change server-side authority only and carry no canvas state.

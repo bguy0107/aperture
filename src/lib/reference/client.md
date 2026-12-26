@@ -12,6 +12,11 @@ GETs `/api/reference/wormholes` via the shared `requestJson` core. Memoised, so 
 
 ---
 
+### fetchShips(): Promise<FetchResult<ShipOption[]>>
+GETs `/api/reference/ships`: every ship players can fly, by name. Memoised unless empty. Failures behave as for `fetchWormholeJumpInfo`.
+
+---
+
 ### fetchScanTypes(typeIds: readonly number[]): Promise<ReadonlyMap\<number, ScanTypeInfo\> | null>
 POSTs the type ids one D-Scan reported to `/api/reference/scan-types` and resolves each against the SDE. Cached per type id, including the ids the SDE turns out not to carry, so only ids never asked about before cost a request — a repeat scan of the same system usually costs none.
 

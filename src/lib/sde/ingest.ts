@@ -12,6 +12,7 @@ import { apertureConfig } from '../../../aperture.config';
 import { db, pool } from '@/db/client';
 import {
   apMapConnectionLog,
+  apMapPilot,
   apMapSignature,
   apMapSystem,
   apRouteDestination,
@@ -1164,6 +1165,7 @@ export const DELETION_SPECS: DeletionSpec[] = [
       { table: universeSystemStatic, column: universeSystemStatic.typeId },
       { table: universeWormhole, column: universeWormhole.typeId },
       { table: apMapConnectionLog, column: apMapConnectionLog.shipTypeId },
+      { table: apMapPilot, column: apMapPilot.shipTypeId },
       { table: apMapSignature, column: apMapSignature.typeId },
       { table: apStructure, column: apStructure.structureTypeId },
     ],

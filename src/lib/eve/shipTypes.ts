@@ -1,5 +1,5 @@
 import 'server-only';
-import { eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { universeCategory, universeGroup, universeType } from '@/db/schema';
 
@@ -44,4 +44,31 @@ export async function classifyScanTypes(typeIds: readonly number[]): Promise<Sca
     groupId: r.groupId,
     isShip: r.categoryName === 'Ship',
   }));
+}
+
+/** A hull players can fly. */
+export type ShipOption = { typeId: number; name: string };
+
+const flyableShip = and(eq(universeCategory.name, 'Ship'), eq(universeType.published, true));
+
+/** Every published ship, capsules included, by name. */
+export function listShips(): Promise<ShipOption[]> {
+  return db
+    .select({ typeId: universeType.id, name: universeType.name })
+    .from(universeType)
+    .innerJoin(universeGroup, eq(universeType.groupId, universeGroup.id))
+    .innerJoin(universeCategory, eq(universeGroup.categoryId, universeCategory.id))
+    .where(flyableShip)
+    .orderBy(asc(universeType.name));
+}
+
+/** The published ship with this type id, or null when it is anything else. */
+export async function findShip(typeId: number): Promise<ShipOption | null> {
+  const [ship] = await db
+    .select({ typeId: universeType.id, name: universeType.name })
+    .from(universeType)
+    .innerJoin(universeGroup, eq(universeType.groupId, universeGroup.id))
+    .innerJoin(universeCategory, eq(universeGroup.categoryId, universeCategory.id))
+    .where(and(flyableShip, eq(universeType.id, typeId)));
+  return ship ?? null;
 }

@@ -4,9 +4,16 @@ import { CombatPopup, TopShipFact, killsAndLosses } from '@/components/sidebar/C
 import { ccpImageUrl } from '@/lib/integrations/links';
 import { formatAgoFromMs } from '@/lib/map/relativeTime';
 import { fetchPilotCombatOnServer } from '@/lib/pilots/client';
+import { cn } from '@/lib/utils';
 import type { PilotMatch } from '@/types';
 
-export function PilotPopup({ pilot }: { pilot: PilotMatch }) {
+export function PilotPopup({
+  pilot,
+  shipName,
+}: {
+  pilot: PilotMatch;
+  shipName: string | null;
+}) {
   return (
     <CombatPopup
       name={pilot.name}
@@ -23,7 +30,16 @@ export function PilotPopup({ pilot }: { pilot: PilotMatch }) {
             loading="lazy"
             className="size-6 shrink-0 rounded-sm bg-muted"
           />
-          <span className="truncate">{pilot.name}</span>
+          <span className="min-w-0 flex-1 truncate">{pilot.name}</span>
+          <span
+            title={`Current ship: ${shipName ?? 'Unknown'}`}
+            className={cn(
+              'max-w-1/2 shrink-0 truncate pr-1',
+              shipName === null && 'text-muted-foreground',
+            )}
+          >
+            {shipName ?? 'Unknown'}
+          </span>
         </button>
       }
     >

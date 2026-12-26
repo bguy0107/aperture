@@ -1195,7 +1195,7 @@ export type { ResolvedSigRow } from '@/lib/map/signatureReader';
 // D-Scan paste parser (src/lib/map/dscanParser.ts) + the ship-type catalog a
 // paste is read against (src/lib/eve/shipTypes.ts).
 export type { ParsedDscanRow } from '@/lib/map/dscanParser';
-export type { ScanTypeRow } from '@/lib/eve/shipTypes';
+export type { ScanTypeRow, ShipOption } from '@/lib/eve/shipTypes';
 
 // zKillboard danger ratings for looked-up pilots (src/lib/pilots/danger.ts).
 export type { PilotDangerResult } from '@/lib/pilots/danger';

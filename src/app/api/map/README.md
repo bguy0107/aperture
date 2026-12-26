@@ -32,6 +32,7 @@ Every route in this tree obeys these invariants:
 | PATCH | `/api/map/[mapId]/signatures/[sigId]` | `updateSignature` | `signature.update` |
 | DELETE | `/api/map/[mapId]/signatures/[sigId]` | `deleteSignature` | `signature.delete` |
 | POST | `/api/map/[mapId]/pilots` | `addPilots` | `pilot.added` (N events) |
+| PATCH | `/api/map/[mapId]/pilots` | `setPilotShip` | `pilot.updated` (0 or 1 events) |
 | DELETE | `/api/map/[mapId]/pilots` | `removePilots` | `pilot.removed` (N events) |
 | GET | `/api/map/[mapId]/system-search?q=` | `searchSystems` | (read-only) |
 | GET | `/api/map/[mapId]/recent-kills?view=` | `recentMapKills` / `latestMapKills` | (read-only) |

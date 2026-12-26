@@ -465,6 +465,14 @@ export const mapEventPayloadSchema = z.discriminatedUnion('kind', [
       z.object({ id: z.string(), characterId: z.number().int().positive(), name: z.string() }),
     ),
   }),
+  z.object({
+    kind: z.literal('pilot.updated'),
+    eventId,
+    ids: z.array(z.string()),
+    name: z.string(),
+    shipTypeId: z.number().int().positive().nullable(),
+    shipName: z.string().nullable(),
+  }),
   z.object({ kind: z.literal('pilot.removed'), eventId, ids: z.array(z.string()) }),
   z.object({
     kind: z.literal('map.create'),
@@ -605,6 +613,7 @@ export const MAP_EVENT_KINDS = [
   'note.updated',
   'note.deleted',
   'pilot.added',
+  'pilot.updated',
   'pilot.removed',
   'map.create',
   'map.update',

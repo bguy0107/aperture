@@ -269,6 +269,18 @@ export function addPilotsOnServer(args: {
   });
 }
 
+/** Set the ship one pilot is flying on all of `pilotIds`; null makes it unknown. */
+export function setPilotShipOnServer(args: {
+  mapId: string;
+  pilotIds: string[];
+  shipTypeId: number | null;
+}): Promise<FetchResult<MapEventPayload[]>> {
+  return requestJson<FetchResult<MapEventPayload[]>>('PATCH', `/api/map/${args.mapId}/pilots`, {
+    pilotIds: args.pilotIds,
+    shipTypeId: args.shipTypeId,
+  });
+}
+
 export function removePilotsOnServer(args: {
   mapId: string;
   pilotIds: string[];

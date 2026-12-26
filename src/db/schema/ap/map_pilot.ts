@@ -1,6 +1,7 @@
-import { bigint, bigserial, index, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, bigserial, index, integer, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { apMap } from './map';
 import { apMapSystem } from './map_system';
+import { universeType } from '../universe/items';
 
 // A pilot someone reported from Local in one system on a map. The row belongs to
 // the system, not to a chain: a chain is worked out from the map's connections
@@ -18,6 +19,8 @@ export const apMapPilot = pgTable(
     // Any EVE character, almost never one known to this instance, so no FK.
     eveCharacterId: bigint('eve_character_id', { mode: 'bigint' }).notNull(),
     name: text('name').notNull(),
+    // The ship a viewer says they are flying; null is unknown.
+    shipTypeId: integer('ship_type_id').references(() => universeType.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

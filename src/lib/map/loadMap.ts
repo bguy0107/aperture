@@ -215,6 +215,9 @@ export type MapPilot = {
   mapSystemId: string;
   characterId: number;
   name: string;
+  /** The ship a viewer set for them; both null when unknown. */
+  shipTypeId: number | null;
+  shipName: string | null;
 };
 
 /** Everything the read-only map page needs to render one map. */
@@ -500,8 +503,11 @@ async function loadMapPilots(mapId: bigint): Promise<MapPilot[]> {
       mapSystemId: apMapPilot.mapSystemId,
       characterId: apMapPilot.eveCharacterId,
       name: apMapPilot.name,
+      shipTypeId: apMapPilot.shipTypeId,
+      shipName: universeType.name,
     })
     .from(apMapPilot)
+    .leftJoin(universeType, eq(apMapPilot.shipTypeId, universeType.id))
     .where(eq(apMapPilot.mapId, mapId))
     .orderBy(apMapPilot.id);
   return rows.map((p) => ({
@@ -509,6 +515,8 @@ async function loadMapPilots(mapId: bigint): Promise<MapPilot[]> {
     mapSystemId: p.mapSystemId.toString(),
     characterId: Number(p.characterId),
     name: p.name,
+    shipTypeId: p.shipTypeId,
+    shipName: p.shipName,
   }));
 }
 

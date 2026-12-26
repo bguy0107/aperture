@@ -204,8 +204,22 @@ export function applyEvent(state: MapViewData, payload: MapEventPayload): MapVie
       const known = new Set(state.pilots.map((p) => p.id));
       const added = payload.pilots
         .filter((p) => !known.has(p.id))
-        .map((p) => ({ ...p, mapSystemId: payload.mapSystemId }));
+        .map((p) => ({
+          ...p,
+          mapSystemId: payload.mapSystemId,
+          shipTypeId: null,
+          shipName: null,
+        }));
       return { ...state, pilots: [...state.pilots, ...added] };
+    }
+
+    case 'pilot.updated': {
+      const updated = new Set(payload.ids);
+      const { shipTypeId, shipName } = payload;
+      return {
+        ...state,
+        pilots: state.pilots.map((p) => (updated.has(p.id) ? { ...p, shipTypeId, shipName } : p)),
+      };
     }
 
     case 'pilot.removed': {

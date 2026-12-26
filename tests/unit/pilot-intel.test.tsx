@@ -7,13 +7,15 @@ import { pilotIntelTitle } from '@/lib/pilots/panelTitle';
 import { groupPilots } from '@/lib/pilots/groups';
 import { resolvePilotList, TooManyNamesError } from '@/lib/pilots/resolvePilots';
 
-const mocks = vi.hoisted(() => ({ esiCall: vi.fn(), add: vi.fn(), remove: vi.fn(), danger: vi.fn(), affiliations: vi.fn(), combat: vi.fn(), groupCombat: vi.fn() }));
+const mocks = vi.hoisted(() => ({ esiCall: vi.fn(), add: vi.fn(), remove: vi.fn(), setShip: vi.fn(), ships: vi.fn(), danger: vi.fn(), affiliations: vi.fn(), combat: vi.fn(), groupCombat: vi.fn() }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/esi/client', () => ({ esiCall: mocks.esiCall }));
 vi.mock('@/lib/map/client', () => ({
   addPilotsOnServer: mocks.add,
   removePilotsOnServer: mocks.remove,
+  setPilotShipOnServer: mocks.setShip,
 }));
+vi.mock('@/lib/reference/client', () => ({ fetchShips: mocks.ships }));
 vi.mock('@/lib/pilots/client', () => ({
   fetchPilotDangerOnServer: mocks.danger,
   fetchPilotAffiliationsOnServer: mocks.affiliations,
@@ -176,6 +178,8 @@ describe('PilotIntelModule', () => {
     mapSystemId,
     characterId,
     name: `P${characterId}`,
+    shipTypeId: null,
+    shipName: null,
   });
   const pilots = (n: number) => Array.from({ length: n }, (_, i) => pilot(i + 1));
   const added = (notFound: string[] = []) => ({ ok: true, data: { payloads: ['event'], notFound } });
@@ -419,6 +423,23 @@ describe('PilotIntelModule', () => {
     expect(mocks.combat).toHaveBeenCalledTimes(2);
   });
 
+  const choose = async (text: string, item: string) => {
+    const target = [...container.querySelectorAll('button')].find((b) =>
+      b.textContent!.startsWith(text),
+    )!;
+    await act(async () => {
+      target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    const option = [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find(
+      (e) => e.textContent === item,
+    )!;
+    await act(async () => {
+      option.click();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+  };
+
   it('removes a pilot or a whole group from the chain on right-click', async () => {
     mocks.affiliations.mockResolvedValue({
       ok: true,
@@ -433,26 +454,64 @@ describe('PilotIntelModule', () => {
     mocks.remove.mockResolvedValue({ ok: true, data: ['gone'] });
     // Pilot 3 is reported twice in this chain and once in another.
     await show('2', [...pilots(3), pilot(3, '4'), pilot(3, '3')]);
-    const choose = async (text: string, item: string) => {
-      const target = [...container.querySelectorAll('button')].find((b) =>
-        b.textContent!.startsWith(text),
-      )!;
-      await act(async () => {
-        target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      });
-      const option = [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find(
-        (e) => e.textContent === item,
-      )!;
-      await act(async () => {
-        option.click();
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      });
-    };
     await choose('P3', 'Remove P3');
     expect(mocks.remove).toHaveBeenLastCalledWith({ mapId: '7', pilotIds: ['23', '43'] });
     await choose('Test Alliance', 'Remove Test Alliance (2 pilots)');
     expect(mocks.remove).toHaveBeenLastCalledWith({ mapId: '7', pilotIds: ['21', '22'] });
     expect(onPilotEvents).toHaveBeenLastCalledWith(['gone']);
+  });
+
+  it('shows each current ship, and sets one from EVE ships only', async () => {
+    mocks.ships.mockResolvedValue({
+      ok: true,
+      data: [
+        { typeId: 1, name: 'Imperial Navy Slicer' },
+        { typeId: 2, name: 'Sabre' },
+        { typeId: 3, name: 'Sabre Special' },
+      ],
+    });
+    mocks.setShip.mockResolvedValue({ ok: true, data: ['ship'] });
+    // Pilot 2 has a known ship, then a later report without one.
+    await show('2', [
+      pilot(1),
+      { ...pilot(2), shipTypeId: 9, shipName: 'Loki' },
+      pilot(2, '4'),
+    ]);
+    const row = (name: string) =>
+      [...container.querySelectorAll('li')].find((li) => li.textContent!.startsWith(name))!;
+    expect(row('P1').textContent).toContain('Unknown');
+    expect(row('P2').textContent).toContain('Loki');
+
+    const dialog = () => document.querySelector<HTMLElement>('[role=dialog]');
+    const enterShip = async (text: string) => {
+      const input = dialog()!.querySelector('input')!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      });
+    };
+    await choose('P2', 'Set Current Ship');
+    await enterShip('Not a ship');
+    expect(dialog()!.textContent).toContain('No EVE ship has that name.');
+    expect(mocks.setShip).not.toHaveBeenCalled();
+    await enterShip('sabre');
+    expect(mocks.setShip).toHaveBeenLastCalledWith({
+      mapId: '7',
+      pilotIds: ['22', '42'],
+      shipTypeId: 2,
+    });
+    expect(onPilotEvents).toHaveBeenLastCalledWith(['ship']);
+    expect(dialog()).toBeNull();
+
+    await choose('P2', 'Set Current Ship');
+    await act(async () =>
+      [...dialog()!.querySelectorAll('button')]
+        .find((b) => b.textContent === 'Set to Unknown')!
+        .click(),
+    );
+    expect(mocks.setShip.mock.lastCall![0].shipTypeId).toBeNull();
   });
 });

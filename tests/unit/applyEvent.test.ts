@@ -96,7 +96,14 @@ describe('applyEvent — connection.delete cascade', () => {
 });
 
 describe('applyEvent — reported pilots', () => {
-  const pilot = (id: string, mapSystemId: string) => ({ id, mapSystemId, characterId: 9, name: 'P' });
+  const pilot = (id: string, mapSystemId: string) => ({
+    id,
+    mapSystemId,
+    characterId: 9,
+    name: 'P',
+    shipTypeId: null,
+    shipName: null,
+  });
 
   it('adds pilots once, and removes them by id', () => {
     const event: MapEventPayload = {
@@ -109,6 +116,16 @@ describe('applyEvent — reported pilots', () => {
     expect(once.pilots).toEqual([pilot('10', '1')]);
     expect(applyEvent(once, event).pilots).toHaveLength(1);
     expect(applyEvent(once, { kind: 'pilot.removed', eventId: 2, ids: ['10'] }).pilots).toEqual([]);
+  });
+
+  it('sets and clears the ship of the named pilots only', () => {
+    const state = viewData({ pilots: [pilot('10', '1'), pilot('11', '2')] });
+    const sabre = { shipTypeId: 22456, shipName: 'Sabre' };
+    const event = { kind: 'pilot.updated' as const, eventId: 1, ids: ['10'], name: 'P' };
+    const set = applyEvent(state, { ...event, ...sabre });
+    expect(set.pilots).toEqual([{ ...pilot('10', '1'), ...sabre }, pilot('11', '2')]);
+    const cleared = applyEvent(set, { ...event, shipTypeId: null, shipName: null });
+    expect(cleared.pilots).toEqual(state.pilots);
   });
 
   it('drops the pilots of a removed system', () => {
