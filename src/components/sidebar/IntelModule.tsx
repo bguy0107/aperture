@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import type { MapSystemNode } from '@/lib/map/loadMap';
 import type { SystemIntelSummary } from '@/lib/map/intel';
 import { systemEffectName, type SystemEffectKey } from '@/lib/eve/systemEffects';
+import { SkyhookBlock } from './SkyhookBlock';
 import { systemClassColor, systemEffectColor, trueSecColor } from '@/components/map/styling';
 
 export function IntelModule({
@@ -26,6 +27,7 @@ export function IntelModule({
             <FactionWarBlock intel={intel} />
             <IncursionBlock intel={intel} />
             <ScoutBlock intel={intel} />
+            {system.security === '0.0' ? <SkyhookBlock systemId={system.systemId} /> : null}
             {intel ? <ExternalLinks links={intel.links} /> : null}
           </>
         )}

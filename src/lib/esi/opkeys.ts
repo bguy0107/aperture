@@ -90,6 +90,7 @@ export const OP_KEYS = {
   getSovereigntyMap: { operationId: 'GetSovereigntySystems', auth: 'none' },
   getFactionWarSystems: { operationId: 'GetFwSystems', auth: 'none' },
   getIncursions: { operationId: 'GetIncursions', auth: 'none' },
+  getRaidableSkyhooks: { operationId: 'GetSkyhooksRaidable', auth: 'none' },
 } as const satisfies Record<string, OpDef>;
 
 export type OpKey = keyof typeof OP_KEYS;

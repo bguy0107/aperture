@@ -6,4 +6,4 @@
 ---
 
 ### IntelModule
-Renders selected-system metadata, EVE-Scout rows, zKillboard rows, and external links; also covers the no-selection empty state.
+Renders selected-system metadata, EVE-Scout rows, zKillboard rows, and external links; also covers the skyhook list appearing only in null-sec and the no-selection empty state.

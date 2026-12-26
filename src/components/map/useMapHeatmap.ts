@@ -6,7 +6,7 @@ import { DEFAULT_HEAT_STRENGTH, HEATMAPS } from '@/lib/map/heatmap';
 import type { MapHeatmap } from '@/types';
 
 /** One browser-remembered setting, shared by every caller in the tab. */
-function persisted<T extends string | number>(
+export function persisted<T extends string | number>(
   key: string,
   fallback: T,
   parse: (stored: string) => T | null,

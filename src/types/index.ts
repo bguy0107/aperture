@@ -1653,3 +1653,23 @@ export type AccountCharacterTracking = {
   maps: { id: string; name: string }[];
   otherMapCount: number;
 };
+
+/** A raidable skyhook near some system. Times are ISO strings. */
+export type NearbySkyhook = {
+  planetId: number;
+  systemId: number;
+  systemName: string;
+  /** Null until the planet has been looked up. */
+  planetName: string | null;
+  planetTypeId: number | null;
+  /** Stargate jumps from the system asked about. */
+  jumps: number;
+  raidableFrom: string;
+  raidableUntil: string;
+};
+
+export type NearbySkyhooks = {
+  skyhooks: NearbySkyhook[];
+  /** When the feed was last refreshed, or null when it hasn't been in the past day. */
+  refreshedAt: string | null;
+};

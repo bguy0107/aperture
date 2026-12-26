@@ -21,6 +21,12 @@ export {
   type EsiFactionWarSystems,
 } from './sovereignty';
 export { incursionsSchema, type EsiIncursions } from './incursions';
+export {
+  raidableSkyhooksSchema,
+  universePlanetSchema,
+  type EsiRaidableSkyhooks,
+  type EsiUniversePlanet,
+} from './skyhooks';
 export { allianceSchema, type EsiAlliance } from './alliance';
 export {
   characterAffiliationEntrySchema,

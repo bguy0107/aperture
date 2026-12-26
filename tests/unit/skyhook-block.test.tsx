@@ -1,0 +1,130 @@
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SkyhookBlock } from '@/components/sidebar/SkyhookBlock';
+import { raidableSkyhooksSchema } from '@/lib/esi/decoders';
+import type { NearbySkyhook, NearbySkyhooks } from '@/types';
+
+const NOW = Date.parse('2026-12-26T03:00:00Z');
+const at = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString();
+
+const hook = (over: Partial<NearbySkyhook>): NearbySkyhook => ({
+  planetId: 40000001,
+  systemId: 30004759,
+  systemName: '1DQ1-A',
+  planetName: '1DQ1-A IV',
+  planetTypeId: 2015,
+  jumps: 3,
+  raidableFrom: at(-18),
+  raidableUntil: at(42),
+  ...over,
+});
+
+const fetchMock = vi.fn();
+let root: Root;
+let host: HTMLElement;
+
+function reply(data: Partial<NearbySkyhooks>) {
+  fetchMock.mockImplementation(async () =>
+    Response.json({ ok: true, data: { skyhooks: [], refreshedAt: at(-2), ...data } }),
+  );
+}
+
+async function show(systemId = 1) {
+  await act(async () => root.render(<SkyhookBlock systemId={systemId} />));
+}
+
+const advance = (minutes: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(minutes * 60_000);
+  });
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers({ now: NOW });
+  vi.stubGlobal('fetch', fetchMock);
+  fetchMock.mockReset();
+  localStorage.clear();
+  host = document.body.appendChild(document.createElement('div'));
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('SkyhookBlock', () => {
+  it('shows jumps, planet type, countdown and EVE-time window', async () => {
+    reply({
+      skyhooks: [
+        hook({}),
+        hook({ planetId: 2, planetName: null, planetTypeId: null, jumps: 0, raidableFrom: at(72), raidableUntil: at(132) }),
+      ],
+    });
+    await show();
+    const [open, upcoming] = [...host.querySelectorAll('li')].map((li) => li.textContent);
+    expect(open).toBe('1DQ1-A IV · Lava3jOpen, 42m left02:42–03:42');
+    expect(upcoming).toBe('1DQ1-A0jOpens in 1h 12m04:12–05:12');
+  });
+
+  it('drops a skyhook once its window closes', async () => {
+    reply({ skyhooks: [hook({ raidableUntil: at(1) })], refreshedAt: at(0) });
+    await show();
+    expect(host.querySelectorAll('li')).toHaveLength(1);
+    await advance(2);
+    expect(host.textContent).toContain('None open or opening soon within 5 jumps.');
+  });
+
+  it('asks for the remembered range, and ignores a stored value it does not offer', async () => {
+    reply({});
+    localStorage.setItem('aperture:intel:skyhook-range', '10');
+    await show();
+    expect(fetchMock.mock.lastCall![0]).toBe('/api/system/1/skyhooks?jumps=10');
+    localStorage.setItem('aperture:intel:skyhook-range', '999');
+    await show(2);
+    expect(fetchMock.mock.lastCall![0]).toBe('/api/system/2/skyhooks?jumps=5');
+  });
+
+  it("never shows one system's list under another", async () => {
+    reply({ skyhooks: [hook({})] });
+    await show(1);
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    await show(2);
+    expect(host.querySelectorAll('li')).toHaveLength(0);
+    expect(host.textContent).toContain('Loading');
+  });
+
+  it('keeps the list when a reload fails, and flags the error', async () => {
+    reply({ skyhooks: [hook({})] });
+    await show();
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await advance(1);
+    expect(host.querySelectorAll('li')).toHaveLength(1);
+    expect(host.textContent).toContain('Failed to load skyhooks.');
+  });
+
+  it('warns about a stale or missing feed instead of reporting none', async () => {
+    reply({ refreshedAt: at(-40) });
+    await show(1);
+    expect(host.textContent).toContain('Last updated 40m ago');
+    reply({ refreshedAt: null });
+    await show(2);
+    expect(host.textContent).toContain('No skyhook data yet.');
+    expect(host.textContent).not.toContain('None open');
+  });
+});
+
+describe('raidableSkyhooksSchema', () => {
+  it('accepts the documented shape and rejects drift', () => {
+    const row = {
+      planet_id: 40000001,
+      solar_system_id: 30004759,
+      theft_vulnerability: { start: '2026-02-23T12:00:00Z', end: '2026-02-23T13:00:00Z' },
+    };
+    expect(raidableSkyhooksSchema.parse({ skyhooks: [row] }).skyhooks).toEqual([row]);
+    expect(raidableSkyhooksSchema.safeParse([row]).success).toBe(false);
+  });
+});

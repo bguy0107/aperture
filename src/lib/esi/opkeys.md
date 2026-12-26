@@ -8,7 +8,7 @@ opKey = our short internal operation name (e.g. `getCharacterLocation`). It reso
 ---
 
 ### `OP_KEYS`
-`as const satisfies Record<string, OpDef>` — 44 opKeys. Each value is an `OpDef`:
+`as const satisfies Record<string, OpDef>` — 45 opKeys. Each value is an `OpDef`:
 - `operationId: string` — OpenAPI op (verified to exist by `tests/esi/opkeys.test.ts`).
 - `auth: 'none' | 'character'` — whether a character ESI token is required.
 - `inferred?: true` — pairing not confirmed against an authoritative source.
@@ -21,7 +21,7 @@ opKey = our short internal operation name (e.g. `getCharacterLocation`). It reso
 
 **Killboard:** `getKillmail` (`GetKillmailsKillmailIdKillmailHash`, auth none) fetches the full killmail body (victim / ship / time / attacker count) that zKillboard's per-system list endpoint omits. Consumed by `@/lib/map/killboard`.
 
-**Cron-driven intel feeds:** `getSovereigntyMap` (`GetSovereigntySystems`), `getFactionWarSystems` (`GetFwSystems`), and `getIncursions` (`GetIncursions`) (all auth none) back the read-side intel module via the `sov-fw-refresh` and `incursion-refresh` jobs.
+**Cron-driven intel feeds:** `getSovereigntyMap` (`GetSovereigntySystems`), `getFactionWarSystems` (`GetFwSystems`), `getIncursions` (`GetIncursions`), and `getRaidableSkyhooks` (`GetSkyhooksRaidable`) (all auth none) back the read-side intel module via the `sov-fw-refresh`, `incursion-refresh` and `skyhook-refresh` jobs.
 
 ### `OpDef`
 Interface for a single opKey definition (see fields above).

@@ -13,3 +13,7 @@ The current choice and its setter. The choice applies to every map, is stored in
 ### useHeatmapStrength(): [number, (value: number) => void]
 The heatmap opacity setting, 0 (invisible) to 1 (opaque), and its setter. Applies to every heatmap on every map, is stored in `localStorage` under `aperture:map:heatmap-opacity`, and defaults to `DEFAULT_HEAT_STRENGTH` (also during server render and when the stored value is not a number from 0 to 1). Shares `useMapHeatmap`'s behaviour across callers and when storage refuses the write.
 
+---
+
+### persisted(key, fallback, parse): () => [T, (value: T) => void]
+Builds a hook for one browser-remembered setting, with the behaviour described above. `parse` turns the stored string into a value, or null when it isn't recognised.

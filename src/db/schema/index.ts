@@ -7,6 +7,7 @@ export * from './universe/views';
 export * from './universe/sovereignty';
 export * from './universe/corporation';
 export * from './universe/incursion';
+export * from './universe/skyhook';
 export * from './universe/entityName';
 export * from './universe/killmail';
 export * from './ap/enums';

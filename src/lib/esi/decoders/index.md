@@ -16,6 +16,8 @@
 - `sovereigntyMapSchema` / `EsiSovereigntyMap` (`sovereignty.ts`) - `getSovereigntyMap`.
 - `factionWarSystemsSchema` / `EsiFactionWarSystems` (`sovereignty.ts`) - `getFactionWarSystems`.
 - `incursionsSchema` / `EsiIncursions` (`incursions.ts`) - `getIncursions`.
+- `raidableSkyhooksSchema` / `EsiRaidableSkyhooks` (`skyhooks.ts`) - `getRaidableSkyhooks`.
+- `universePlanetSchema` / `EsiUniversePlanet` (`skyhooks.ts`) - `getUniversePlanet`.
 - `allianceSchema` / `EsiAlliance` (`alliance.ts`) - `getAlliance` (executor-corp cache for `ap_alliance`).
 - `killmailSchema` / `EsiKillmail` (`killmail.ts`) - `getKillmail`.
 - `universeNamesSchema` / `EsiUniverseNames` (`universeNames.ts`) - `getUniverseNames`.

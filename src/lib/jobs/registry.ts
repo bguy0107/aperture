@@ -14,6 +14,7 @@ import { partitionMaintenance } from './tasks/partitionMaintenance';
 import { sdeIngest } from './tasks/sdeIngest';
 import { sdeRefresh } from './tasks/sdeRefresh';
 import { signatureReap } from './tasks/signatureReap';
+import { skyhookRefresh } from './tasks/skyhookRefresh';
 import { sovFwRefresh } from './tasks/sovFwRefresh';
 import { systemStatsRefresh } from './tasks/systemStatsRefresh';
 import { webhookDispatch } from './tasks/webhookDispatch';
@@ -68,6 +69,8 @@ const modules: readonly JobModule[] = [
   sovFwRefresh,
   // Active-incursion feed from ESI (5-min ESI cache).
   incursionRefresh,
+  // Raidable-skyhook feed from ESI (5-min ESI cache).
+  skyhookRefresh,
   // Age-by-kill-time retention reaper for the universe_killmail cache.
   killmailCleanup,
   // Activity-log materialized-view refresh.

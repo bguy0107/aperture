@@ -561,6 +561,13 @@
       "when": 1798253010363,
       "tag": "0080_pilot_current_ship",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798253771846,
+      "tag": "0081_raidable_skyhooks",
+      "breakpoints": true
     }
   ]
 }

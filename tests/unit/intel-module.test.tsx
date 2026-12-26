@@ -60,6 +60,15 @@ describe('IntelModule', () => {
     expect(html).toContain('DOTLAN');
   });
 
+  it('lists skyhooks only for null-sec systems', () => {
+    const at = (security: string) =>
+      renderToStaticMarkup(<IntelModule system={{ ...SYSTEM, security }} intel={INTEL} />);
+    expect(at('0.0')).toContain('Raidable skyhooks');
+    for (const security of ['H', 'L', 'C5', 'P']) {
+      expect(at(security)).not.toContain('Raidable skyhooks');
+    }
+  });
+
   it('renders empty state without a selected system', () => {
     const html = renderToStaticMarkup(<IntelModule system={null} intel={undefined} />);
     expect(html).toContain('Select a system to see intel.');
