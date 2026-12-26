@@ -211,15 +211,36 @@ describe('PilotIntelModule', () => {
     expect(container.textContent).not.toContain('Nobody');
   });
 
+  const type = (text: string) =>
+    act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+      set.call(field(), text);
+      field().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+  it('adds typed names on Enter, but not on Shift+Enter or when empty', async () => {
+    mocks.add.mockResolvedValue(added());
+    await show('2');
+    const enter = (shiftKey = false) =>
+      act(async () => {
+        field().dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true, cancelable: true }),
+        );
+      });
+    await enter();
+    await type('Bob Smith');
+    await enter(true);
+    expect(mocks.add).not.toHaveBeenCalled();
+    await enter();
+    expect(mocks.add).toHaveBeenCalledWith({ mapId: '7', mapSystemId: '2', text: 'Bob Smith' });
+    expect(field().value).toBe('');
+  });
+
   it('adds a typed name with the Add button', async () => {
     mocks.add.mockResolvedValue(added());
     await show('2');
     expect(field().placeholder).toBe('Enter Character Name or Paste a List');
-    await act(async () => {
-      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
-      set.call(field(), 'Bob Smith');
-      field().dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    await type('Bob Smith');
     await act(async () => button('Add').click());
     expect(mocks.add).toHaveBeenCalledWith({ mapId: '7', mapSystemId: '2', text: 'Bob Smith' });
     expect(field().value).toBe('');

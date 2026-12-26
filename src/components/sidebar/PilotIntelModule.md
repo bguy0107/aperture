@@ -23,7 +23,7 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 - Each pilot belongs to the system they were reported in and is listed in every system of the chain that system is in at the moment, so lists join or split with the chains.
 - With no system selected the field is disabled and nothing is listed.
 - Pasting adds the list at once, leaves the field empty, and drops focus from it, so a followed character's jumps are not held off by it.
-- Typed text is added with the **Add** button, which also empties the field. A failed add puts its names back if the field is still empty.
+- Typed text is added with **Enter** or the **Add** button, which also empty the field; Enter drops focus from it too. Shift+Enter starts a new line. A failed add puts its names back if the field is still empty.
 - A pilot reported more than once in a chain is listed once.
 - **Clear** empties the field and removes the chain's pilots for everyone; other chains keep theirs. It is disabled while an add is in flight.
 - Right-clicking a pilot, inside a group or not, offers to remove them; right-clicking a group's header offers to remove all its listed pilots. Either applies to this chain, for everyone, wherever in it they were reported. Adding a removed pilot again lists them again.

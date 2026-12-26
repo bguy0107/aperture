@@ -163,6 +163,14 @@ export function PilotIntelModule({
     void add(pasted);
   }
 
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    if (!text.trim()) return;
+    e.currentTarget.blur();
+    void add(text);
+  }
+
   async function clear() {
     setText('');
     setUnmatched(null);
@@ -216,6 +224,7 @@ export function PilotIntelModule({
           value={text}
           onChange={(e) => setText(e.target.value)}
           onPaste={handlePaste}
+          onKeyDown={handleKeyDown}
           disabled={!system}
           placeholder={system ? 'Enter Character Name or Paste a List' : 'Select a system to add pilots'}
           className={cn(
