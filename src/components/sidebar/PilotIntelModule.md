@@ -28,7 +28,7 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 - **Clear** empties the field and removes the chain's pilots for everyone; other chains keep theirs. It is disabled while an add is in flight.
 - The field shrinks to one line while results are shown, and expands again on focus.
 - Each viewer fetches danger ratings for the pilots they are shown, in batches, and the list re-sorts as each batch lands. Ratings already fetched are kept across chains.
-- Two or more pilots of one alliance are nested in a group named after it; pilots in no alliance are grouped by corporation the same way (`groupPilots`). Everyone else is listed on their own. Pilots show ungrouped until their affiliation arrives, or if it cannot be looked up.
+- Two or more pilots of one alliance are nested in a group named after it; pilots in no alliance are grouped by player corporation the same way (`groupPilots`). Everyone else is listed on their own. Pilots show ungrouped until their affiliation arrives, or if it cannot be looked up.
 - Groups start collapsed and show their pilot count, colored by their most dangerous pilot. Which groups are expanded is each viewer's own.
 - A group is ranked among the other rows by its most dangerous pilot, and its pilots are ranked the same way inside it.
 - Order is most dangerous to most snuggly, then pilots without a rating, then pilots with no zKillboard record. Ties keep the order they were reported in.

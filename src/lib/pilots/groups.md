@@ -6,7 +6,7 @@
 ---
 
 ### groupPilots(pilots, affiliations, rank): PilotRow[]
-Pilots who share an alliance form one group, whatever their corporations. Pilots in no alliance are grouped by corporation, NPC corporations included. A group needs at least two pilots; anyone else, and any pilot without a known affiliation, is a row of their own.
+Pilots who share an alliance form one group, whatever their corporations. Pilots in no alliance are grouped by corporation, unless it is an NPC corporation. A group needs at least two pilots; anyone else, and any pilot without a known affiliation, is a row of their own.
 
 **Parameters:**
 - `pilots` — `PilotMatch[]`, each pilot once.

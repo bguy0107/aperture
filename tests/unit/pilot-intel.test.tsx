@@ -85,6 +85,11 @@ describe('groupPilots', () => {
     ]);
   });
 
+  it('never groups an NPC corporation', () => {
+    const npc = { corporationId: 1_000_045, allianceId: null };
+    expect(shape(groupPilots(pilots.slice(0, 2), { 1: npc, 2: npc }, () => 0))).toEqual([1, 2]);
+  });
+
   it('leaves pilots of unknown affiliation alone, in list order on a tie', () => {
     expect(shape(groupPilots(pilots, {}, () => 0))).toEqual([1, 2, 3, 4, 5, 6]);
   });

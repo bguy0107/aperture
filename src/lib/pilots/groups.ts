@@ -1,15 +1,19 @@
 import type { PilotAffiliation, PilotMatch } from '@/types';
 
-/** Two or more pilots of one alliance, or of one corporation outside any alliance. */
+/** Two or more pilots of one alliance, or of one player corporation outside any alliance. */
 export type PilotGroup = { id: number; kind: 'alliance' | 'corporation'; pilots: PilotMatch[] };
 
-/** A list row: a group, or a pilot who shares their alliance or corporation with nobody listed. */
+/** A list row: a group, or a pilot who belongs to none. */
 export type PilotRow = PilotGroup | PilotMatch;
+
+/** CCP reserves this id range for NPC corporations, whose members have no real tie. */
+const isNpcCorporation = (id: number) => id >= 1_000_000 && id < 2_000_000;
 
 /**
  * Group pilots by alliance, or by corporation for those in none, and rank the
  * rows: a group stands where its highest-ranked pilot would. Ties keep the
- * order of `pilots`. A pilot of unknown affiliation is never grouped.
+ * order of `pilots`. A pilot of an NPC corporation or of unknown affiliation is
+ * never grouped.
  */
 export function groupPilots(
   pilots: PilotMatch[],
@@ -22,7 +26,10 @@ export function groupPilots(
   const rows: PilotRow[] = [];
   for (const pilot of ranked) {
     const affiliation = affiliations[pilot.characterId];
-    if (!affiliation) {
+    if (
+      !affiliation ||
+      (affiliation.allianceId === null && isNpcCorporation(affiliation.corporationId))
+    ) {
       rows.push(pilot);
       continue;
     }
