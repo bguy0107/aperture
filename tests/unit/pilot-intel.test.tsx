@@ -148,7 +148,7 @@ describe('PilotIntelModule', () => {
   const field = () => container.querySelector('textarea')!;
   const button = (label: string) =>
     [...container.querySelectorAll('button')].find((b) => b.textContent === label)!;
-  const order = () => [...container.querySelectorAll('li > span')].map((e) => e.textContent);
+  const order = () => [...container.querySelectorAll('li > div > span')].map((e) => e.textContent);
   const link = (name: string) =>
     [...container.querySelectorAll('a')].find((a) => a.getAttribute('aria-label')!.startsWith(name))!;
 
@@ -181,6 +181,7 @@ describe('PilotIntelModule', () => {
     await show('2', all);
     expect(order()).toEqual(['P5']);
     expect(link('P5 ').href).toBe('https://zkillboard.com/character/5/');
+    expect(container.querySelector('img')!.src).toContain('/characters/5/portrait');
     await show('4', all);
     expect(order()).toEqual(['P5']);
     await show('3', all);

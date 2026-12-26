@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { zkillboardCharacterUrl } from '@/lib/integrations/links';
+import { ccpImageUrl, zkillboardCharacterUrl } from '@/lib/integrations/links';
 import { addPilotsOnServer, removePilotsOnServer } from '@/lib/map/client';
 import { homeBranch } from '@/lib/map/subchainGraph';
 import { fetchPilotAffiliationsOnServer, fetchPilotDangerOnServer } from '@/lib/pilots/client';
@@ -368,9 +368,18 @@ function GroupRow({
 function PilotRow({ pilot, value }: { pilot: PilotMatch; value: number | null | undefined }) {
   return (
     <li className="flex items-center justify-between gap-2">
-      <span className="truncate" title={pilot.name}>
-        {pilot.name}
-      </span>
+      <div className="flex min-w-0 items-center gap-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={ccpImageUrl('characters', pilot.characterId, 'portrait', 64)}
+          alt=""
+          loading="lazy"
+          className="size-6 shrink-0 rounded-sm bg-muted"
+        />
+        <span className="truncate" title={pilot.name}>
+          {pilot.name}
+        </span>
+      </div>
       <a
         href={zkillboardCharacterUrl(pilot.characterId)}
         target="_blank"

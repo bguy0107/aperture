@@ -16,7 +16,7 @@
 | onPilotEvents | (payloads: MapEventPayload[]) => void | yes | Applies the events an add or clear committed |
 
 ### Renders
-A card with the pilot count, **Add** and **Clear** buttons and a paste field, then the pilots, each with a `zKill` link button colored by danger, with those who share an alliance or corporation nested under its name, and any names from this viewer's latest paste that match no character. The panel name lives in the dashboard panel's tab.
+A card with the pilot count, **Add** and **Clear** buttons and a paste field, then the pilots, each with their portrait and a `zKill` link button colored by danger, with those who share an alliance or corporation nested under its name, and any names from this viewer's latest paste that match no character. The panel name lives in the dashboard panel's tab.
 
 ### Behaviour & Interactions
 - A chain is one branch off the Home (`homeBranch`). The Home has a list of its own. Without a Home, or with no path to it, the chain is everything connected to the selected system.
@@ -41,7 +41,7 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 - `onPilotEvents(payloads)` — after a successful add or clear.
 - `fetchPilotDangerOnServer` (`@/lib/pilots/client`), one batch at a time.
 - `fetchPilotAffiliationsOnServer` (`@/lib/pilots/client`), for listed pilots not looked up yet. A failure is retried when the list changes or this viewer adds pilots.
-- `zkillboardCharacterUrl` (`@/lib/integrations/links`).
+- `ccpImageUrl`, `zkillboardCharacterUrl` (`@/lib/integrations/links`).
 
 ### Depends On
 - `homeBranch` (`@/lib/map/subchainGraph`), `groupPilots` (`@/lib/pilots/groups`).
