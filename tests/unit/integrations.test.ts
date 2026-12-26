@@ -11,6 +11,7 @@ import {
 } from '@/lib/integrations/links';
 import {
   characterDanger,
+  characterKillmails,
   recentKillsForSystem,
   ZkbRateLimitError,
   zkbRecentKillsSchema,
@@ -142,6 +143,28 @@ describe('Stage 13 integration clients', () => {
 
     mockJson({ error: 'slow down' }, { status: 429, headers: { 'retry-after': '60' } });
     await expect(recentKillsForSystem(30000142)).rejects.toBeInstanceOf(ZkbRateLimitError);
+  });
+
+  it('reads the ship a character flew, as attacker or victim, newest first', async () => {
+    const kill = (time: string, victim: object, ...attackers: object[]) => ({
+      killmail_id: 1,
+      killmail_time: time,
+      victim,
+      attackers,
+    });
+    mockJson([
+      kill('2026-12-01T00:00:00Z', { character_id: 7, ship_type_id: 670 }, { faction_id: 5 }),
+      kill('2026-12-02T00:00:00Z', { ship_type_id: 587 }, {}, { character_id: 7, ship_type_id: 29990 }),
+      kill('2026-11-30T00:00:00Z', {}, { character_id: 7 }),
+    ]);
+    await expect(characterKillmails(7, 'w-space')).resolves.toEqual([
+      { time: '2026-12-02T00:00:00Z', shipTypeId: 29990 },
+      { time: '2026-12-01T00:00:00Z', shipTypeId: 670 },
+      { time: '2026-11-30T00:00:00Z', shipTypeId: null },
+    ]);
+
+    mockJson([{ killmail_id: 1, zkb: { hash: 'x' } }]);
+    await expect(characterKillmails(7, 'kills')).rejects.toThrow();
   });
 
   it.each([

@@ -10,12 +10,13 @@
 
 ---
 
-### requestJson<J>(method, url, body?): Promise<J | { ok: false; error: string }>
-Generic over the full success union the route returns. Sends `body` as JSON when present, always `credentials: 'same-origin'`. On a null/unparseable body or `json.ok === false`, fires `toast.error` and returns a failure. Used by `src/lib/map/client.ts` (with `ActionResult<T>`, which carries `eventId`) and `src/lib/structures/client.ts` (with `FetchResult<T>`).
+### requestJson<J>(method, url, body?, { quiet }?): Promise<J | { ok: false; error: string }>
+Generic over the full success union the route returns. Sends `body` as JSON when present, always `credentials: 'same-origin'`. On a null/unparseable body or `json.ok === false`, fires `toast.error` (unless `quiet`) and returns a failure. Used by `src/lib/map/client.ts` (with `ActionResult<T>`, which carries `eventId`) and `src/lib/structures/client.ts` (with `FetchResult<T>`).
 
 **Parameters:**
 - `method` — `'GET' | 'POST' | 'PATCH' | 'DELETE'`.
 - `url` — route URL.
 - `body` — optional JSON-serializable body; omitted for GET/DELETE.
+- `quiet` — leaves out the toast, for callers that show the error in place.
 
 **Returns:** The parsed route JSON typed as `J`, or `{ ok: false, error }` on any failure.

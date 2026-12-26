@@ -8,6 +8,8 @@ import { toast } from 'sonner';
  * `requestJson` is generic over the *full* success union the route returns, so
  * different resources keep their own result shape: map mutations carry an
  * `eventId` (`ActionResult<T>`), plain REST resources don't (`FetchResult<T>`).
+ *
+ * `quiet` leaves out the toast, for callers that show the error in place.
  */
 
 /** Result of a route that returns `{ ok, data }` with no `eventId` (GET + non-map mutations). */
@@ -17,6 +19,7 @@ export async function requestJson<J extends { ok: boolean; error?: string }>(
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   url: string,
   body?: unknown,
+  { quiet = false }: { quiet?: boolean } = {},
 ): Promise<J | { ok: false; error: string }> {
   try {
     const res = await fetch(url, {
@@ -28,14 +31,14 @@ export async function requestJson<J extends { ok: boolean; error?: string }>(
     const json = (await res.json().catch(() => null)) as J | null;
     if (!json) {
       const error = `Request failed (${res.status}).`;
-      toast.error(error);
+      if (!quiet) toast.error(error);
       return { ok: false, error };
     }
-    if (!json.ok) toast.error(json.error ?? `Request failed (${res.status}).`);
+    if (!json.ok && !quiet) toast.error(json.error ?? `Request failed (${res.status}).`);
     return json;
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Network error.';
-    toast.error(error);
+    if (!quiet) toast.error(error);
     return { ok: false, error };
   }
 }

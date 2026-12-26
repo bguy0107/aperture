@@ -41,10 +41,11 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 - `onPilotEvents(payloads)` — after a successful add or clear.
 - `fetchPilotDangerOnServer` (`@/lib/pilots/client`), one batch at a time.
 - `fetchPilotAffiliationsOnServer` (`@/lib/pilots/client`), for listed pilots not looked up yet. A failure is retried when the list changes or this viewer adds pilots.
-- `ccpImageUrl`, `zkillboardCharacterUrl` (`@/lib/integrations/links`).
+- `zkillboardCharacterUrl` (`@/lib/integrations/links`).
 
 ### Depends On
 - `homeBranch` (`@/lib/map/subchainGraph`), `groupPilots` (`@/lib/pilots/groups`).
+- `PilotPopup` — each pilot's portrait and name, with their ship and last-kill popup.
 
 ### Local State
 - `text`, `adding` (adds in flight), `clearing`, `unmatched` (names from the latest add that match no character, and its system).

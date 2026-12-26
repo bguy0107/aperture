@@ -1,6 +1,6 @@
 ## zkb.ts
 
-**Purpose:** zKillboard REST client for read-only recent kill summaries and pilot danger ratings.
+**Purpose:** zKillboard REST client for read-only recent kill summaries, pilot danger ratings and pilot killmails.
 **File:** `src/lib/integrations/zkb.ts`
 
 ---
@@ -18,6 +18,11 @@ Fetches recent kills for one solar system from zKillboard, decodes the response 
 
 ### characterDanger(characterId: number): Promise<number | null>
 zKillboard's danger rating for a character, from 0 (snuggly) to 100 (dangerous). A character with only kills rates 100 and one with only losses 0. Returns null when zKillboard has no kills or losses for them, or does not know the id. Throws the same errors as `recentKillsForSystem`.
+
+---
+
+### characterKillmails(characterId: number, scope: 'kills' | 'w-space'): Promise<CharacterKillmail[]>
+A character's newest page of killmails, newest first: their kills in any space, or their kills and losses in wormhole space. Each is `{ time, shipTypeId }`, the ship being the one the character flew, null when the killmail names none. Reads the full ESI killmail bodies the endpoint returns; a response without them fails to decode. Waits up to `ZKB_KILLMAILS_TIMEOUT_MS`. Throws the same errors as `recentKillsForSystem`.
 
 ---
 

@@ -101,13 +101,54 @@ export async function characterDanger(characterId: number): Promise<number | nul
   return stats.shipsLost ? 0 : null;
 }
 
-async function zkbGet(path: string): Promise<unknown> {
+const zkbCombatantSchema = z.object({
+  character_id: z.number().int().optional(),
+  ship_type_id: z.number().int().optional(),
+});
+
+const zkbCharacterKillmailsSchema = z.array(
+  z.object({
+    killmail_time: z.string(),
+    victim: zkbCombatantSchema,
+    attackers: z.array(zkbCombatantSchema),
+  }),
+);
+
+/** One killmail from a character's side: when it happened and what they flew. */
+export type CharacterKillmail = { time: string; shipTypeId: number | null };
+
+/**
+ * A character's newest page of killmails, newest first: `kills` anywhere, or
+ * kills and losses together in `w-space`. zKillboard sends these with the full
+ * ESI body, so no killmail lookups are needed.
+ */
+export async function characterKillmails(
+  characterId: number,
+  scope: 'kills' | 'w-space',
+): Promise<CharacterKillmail[]> {
+  const body = await zkbGet(
+    `/api/${scope}/characterID/${characterId}/`,
+    apertureConfig.ZKB_KILLMAILS_TIMEOUT_MS,
+  );
+  return zkbCharacterKillmailsSchema
+    .parse(body)
+    .map((kill) => {
+      const self = [kill.victim, ...kill.attackers].find((c) => c.character_id === characterId);
+      return { time: kill.killmail_time, shipTypeId: self?.ship_type_id ?? null };
+    })
+    .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
+}
+
+async function zkbGet(
+  path: string,
+  timeoutMs: number = apertureConfig.INTEGRATION_REQUEST_TIMEOUT_MS,
+): Promise<unknown> {
   const res = await fetch(`${ZKB_BASE}${path}`, {
     headers: {
       Accept: 'application/json',
       'User-Agent': apertureConfig.INTEGRATION_USER_AGENT,
     },
-    signal: AbortSignal.timeout(apertureConfig.INTEGRATION_REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   if (res.status === 420 || res.status === 429) {

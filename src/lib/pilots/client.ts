@@ -1,5 +1,5 @@
 import { requestJson, type FetchResult } from '@/lib/http/fetchJson';
-import type { PilotAffiliationsResult, PilotDangerResult } from '@/types';
+import type { PilotAffiliationsResult, PilotCombat, PilotDangerResult } from '@/types';
 
 /** zKillboard danger ratings for one batch of pilots (at most `PILOT_DANGER_BATCH`). */
 export function fetchPilotDangerOnServer(
@@ -17,4 +17,14 @@ export function fetchPilotAffiliationsOnServer(
   return requestJson<FetchResult<PilotAffiliationsResult>>('POST', '/api/pilots/affiliations', {
     characterIds,
   });
+}
+
+/** Most used wormhole ship and last kill of one pilot. Shows no toast on failure. */
+export function fetchPilotCombatOnServer(characterId: number): Promise<FetchResult<PilotCombat>> {
+  return requestJson<FetchResult<PilotCombat>>(
+    'GET',
+    `/api/pilots/${characterId}/combat`,
+    undefined,
+    { quiet: true },
+  );
 }

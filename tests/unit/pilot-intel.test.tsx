@@ -7,7 +7,7 @@ import { pilotIntelTitle } from '@/lib/pilots/panelTitle';
 import { groupPilots } from '@/lib/pilots/groups';
 import { resolvePilotList, TooManyNamesError } from '@/lib/pilots/resolvePilots';
 
-const mocks = vi.hoisted(() => ({ esiCall: vi.fn(), add: vi.fn(), remove: vi.fn(), danger: vi.fn(), affiliations: vi.fn() }));
+const mocks = vi.hoisted(() => ({ esiCall: vi.fn(), add: vi.fn(), remove: vi.fn(), danger: vi.fn(), affiliations: vi.fn(), combat: vi.fn() }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/esi/client', () => ({ esiCall: mocks.esiCall }));
 vi.mock('@/lib/map/client', () => ({
@@ -17,6 +17,7 @@ vi.mock('@/lib/map/client', () => ({
 vi.mock('@/lib/pilots/client', () => ({
   fetchPilotDangerOnServer: mocks.danger,
   fetchPilotAffiliationsOnServer: mocks.affiliations,
+  fetchPilotCombatOnServer: mocks.combat,
 }));
 
 beforeEach(() => {
@@ -181,7 +182,7 @@ describe('PilotIntelModule', () => {
   const field = () => container.querySelector('textarea')!;
   const button = (label: string) =>
     [...container.querySelectorAll('button')].find((b) => b.textContent === label)!;
-  const order = () => [...container.querySelectorAll('li > div > span')].map((e) => e.textContent);
+  const order = () => [...container.querySelectorAll('li > button > img + span')].map((e) => e.textContent);
   const link = (name: string) =>
     [...container.querySelectorAll('a')].find((a) => a.getAttribute('aria-label')!.startsWith(name))!;
 
@@ -310,5 +311,41 @@ describe('PilotIntelModule', () => {
     await show('2', pilots(2));
     expect(order()).toEqual(['P1', 'P2']);
     expect(mocks.affiliations).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows ship and last kill on hover, and asks again only after a failure', async () => {
+    const day = 86_400_000;
+    const at = (ms: number) => new Date(Date.now() - ms).toISOString();
+    mocks.combat.mockResolvedValueOnce({ ok: false, error: 'busy' }).mockResolvedValue({
+      ok: true,
+      data: {
+        topShip: { typeId: 29990, name: 'Loki', killmails: 23 },
+        wormholeKillmails: 57,
+        lastKillAt: at(3 * day),
+      },
+    });
+    await show('2', pilots(1));
+    const name = container.querySelector<HTMLButtonElement>('li > button')!;
+    const popup = () => document.querySelector('[data-side]')?.textContent ?? '';
+    const open = () =>
+      act(async () => {
+        name.focus();
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      });
+    const close = () =>
+      act(async () => {
+        name.blur();
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      });
+    expect(mocks.combat).not.toHaveBeenCalled();
+    await open();
+    expect(popup()).toContain('busy');
+    await close();
+    await open();
+    expect(popup()).toContain('Loki23 of last 57 kills and losses');
+    expect(popup()).toContain('3 days ago');
+    await close();
+    await open();
+    expect(mocks.combat).toHaveBeenCalledTimes(2);
   });
 });
