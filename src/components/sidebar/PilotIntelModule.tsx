@@ -212,12 +212,12 @@ export function PilotIntelModule({
           </div>
         </div>
         <textarea
-          aria-label="Local member list"
+          aria-label="Character name or list"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onPaste={handlePaste}
           disabled={!system}
-          placeholder={system ? 'Paste the Local member list' : 'Select a system to add pilots'}
+          placeholder={system ? 'Enter Character Name or Paste a List' : 'Select a system to add pilots'}
           className={cn(
             'w-full resize-none rounded-md border border-border bg-background px-2 py-1.5 text-xs outline-none focus:h-20 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40',
             hasResults ? 'h-8' : 'h-20',

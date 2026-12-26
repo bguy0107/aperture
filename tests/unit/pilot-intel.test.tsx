@@ -211,6 +211,20 @@ describe('PilotIntelModule', () => {
     expect(container.textContent).not.toContain('Nobody');
   });
 
+  it('adds a typed name with the Add button', async () => {
+    mocks.add.mockResolvedValue(added());
+    await show('2');
+    expect(field().placeholder).toBe('Enter Character Name or Paste a List');
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+      set.call(field(), 'Bob Smith');
+      field().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => button('Add').click());
+    expect(mocks.add).toHaveBeenCalledWith({ mapId: '7', mapSystemId: '2', text: 'Bob Smith' });
+    expect(field().value).toBe('');
+  });
+
   it('lists each pilot once across their own chain, and nowhere else', async () => {
     const all = [pilot(5, '2'), pilot(5, '4'), pilot(6, '3'), pilot(7, '1')];
     await show('2', all);
