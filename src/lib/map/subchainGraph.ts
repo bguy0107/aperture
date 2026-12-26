@@ -165,33 +165,21 @@ function tagFit(headTag: string | null, tag: string | null): number {
   return tag.startsWith(headTag) ? headTag.length : 0;
 }
 
-/**
- * The systems sharing `systemId`'s chain. A chain is one branch off the Home:
- * a system connected straight to it, which the auto-tagging names (`1`, `2`, …),
- * plus everything nearer to that system's branch than to any other. Every
- * connection scope counts.
- *
- * Where a loop puts a system equally near two branches, its positional tag
- * decides, then the longest-standing branch. The Home belongs to no branch and
- * forms a chain alone. With no Home, or no path to it, the chain is everything
- * connected to `systemId`.
- *
- * Returns an empty set when `systemId` isn't in the system set.
- */
-export function homeBranch(args: {
+type BranchArgs = {
   systems: readonly (SystemRef & { tag: string | null })[];
   connections: readonly ConnectionRef[];
   homeId: string | null;
   systemId: string;
-}): Set<string> {
-  const { systems, connections, homeId, systemId } = args;
+};
+
+/**
+ * The head of each system's branch: the system connected straight to the Home
+ * that it is nearest to. Holds every system with a path to the Home, except the
+ * Home itself.
+ */
+function branchHeads({ systems, connections, homeId }: Omit<BranchArgs, 'systemId'>) {
   const adjacency = buildAdjacency(systems, connections);
-  if (!adjacency.has(systemId)) return new Set();
-  if (systemId === homeId) return new Set([systemId]);
-
   const hops = hopsFromHome({ systems, connections, homeId });
-  if (!hops.has(systemId)) return reachable(adjacency, systemId, null);
-
   const tagOf = new Map(systems.map((s) => [s.id, s.tag]));
   const headOf = new Map<string, string>();
   // `hops` iterates in breadth-first order, so a system's nearer neighbours
@@ -209,9 +197,40 @@ export function homeBranch(args: {
     heads.sort((a, b) => fit(b) - fit(a) || Number(a) - Number(b));
     headOf.set(id, heads[0]!);
   }
+  return headOf;
+}
 
-  const head = headOf.get(systemId)!;
+/**
+ * The systems sharing `systemId`'s chain. A chain is one branch off the Home:
+ * a system connected straight to it, which the auto-tagging names (`1`, `2`, …),
+ * plus everything nearer to that system's branch than to any other. Every
+ * connection scope counts.
+ *
+ * Where a loop puts a system equally near two branches, its positional tag
+ * decides, then the longest-standing branch. The Home belongs to no branch and
+ * forms a chain alone. With no Home, or no path to it, the chain is everything
+ * connected to `systemId`.
+ *
+ * Returns an empty set when `systemId` isn't in the system set.
+ */
+export function homeBranch(args: BranchArgs): Set<string> {
+  const { systems, connections, homeId, systemId } = args;
+  const adjacency = buildAdjacency(systems, connections);
+  if (!adjacency.has(systemId)) return new Set();
+  if (systemId === homeId) return new Set([systemId]);
+
+  const headOf = branchHeads(args);
+  const head = headOf.get(systemId);
+  if (head === undefined) return reachable(adjacency, systemId, null);
   return new Set([...headOf].filter(([, h]) => h === head).map(([id]) => id));
+}
+
+/**
+ * The system `systemId`'s chain starts from, whose tag names the chain. Null
+ * for the Home, and for a system with no path to it.
+ */
+export function homeBranchHead(args: BranchArgs): string | null {
+  return branchHeads(args).get(args.systemId) ?? null;
 }
 
 /**

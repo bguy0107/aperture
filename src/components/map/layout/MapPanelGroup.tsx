@@ -37,6 +37,8 @@ export interface MapPanelGroupProps {
   onHideMember: (panel: PanelId) => void;
   renderContent: (id: PanelId) => ReactNode;
   renderHeaderRight: (id: PanelId) => ReactNode;
+  /** Replaces the active member's registry title; nullish keeps it. */
+  titleFor?: (id: PanelId) => string | null | undefined;
   /** Resolves the body class for the active member (canvas needs `overflow-hidden`). */
   contentClassName?: (id: PanelId) => string | undefined;
 }
@@ -46,12 +48,14 @@ export interface MapPanelGroupProps {
 // the title button still switches the active tab, the ✕ still hides the member.
 function SortableTab({
   member,
+  title,
   isActive,
   showClose,
   onSetActive,
   onHideMember,
 }: {
   member: PanelId;
+  title: string;
   isActive: boolean;
   showClose: boolean;
   onSetActive: () => void;
@@ -64,7 +68,7 @@ function SortableTab({
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        'flex shrink-0 cursor-grab touch-none items-center gap-0.5 rounded-md px-1.5 py-0.5 text-sm',
+        'flex max-w-full shrink-0 cursor-grab touch-none items-center gap-0.5 rounded-md px-1.5 py-0.5 text-sm',
         isActive
           ? 'bg-muted font-medium text-foreground'
           : 'text-muted-foreground hover:text-foreground',
@@ -77,9 +81,10 @@ function SortableTab({
         type="button"
         className="truncate font-heading"
         aria-current={isActive}
+        title={title}
         onClick={onSetActive}
       >
-        {PANEL_TITLES[member]}
+        {title}
       </button>
       {showClose && (
         <button
@@ -102,6 +107,7 @@ export function MapPanelGroup({
   onHideMember,
   renderContent,
   renderHeaderRight,
+  titleFor,
   contentClassName,
 }: MapPanelGroupProps) {
   const visibleMembers = group.members.filter((m) => !hidden.includes(m));
@@ -134,6 +140,7 @@ export function MapPanelGroup({
               <SortableTab
                 key={m}
                 member={m}
+                title={(m === activeMember && titleFor?.(m)) || PANEL_TITLES[m]}
                 isActive={m === activeMember}
                 showClose={!isSingle}
                 onSetActive={() => onSetActive(group.id, m)}

@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PilotIntelModule } from '@/components/sidebar/PilotIntelModule';
 import type { MapConnectionEdge, MapPilot, MapSystemNode } from '@/types';
+import { pilotIntelTitle } from '@/lib/pilots/panelTitle';
 import { groupPilots } from '@/lib/pilots/groups';
 import { resolvePilotList, TooManyNamesError } from '@/lib/pilots/resolvePilots';
 
@@ -92,6 +93,38 @@ describe('groupPilots', () => {
 
   it('leaves pilots of unknown affiliation alone, in list order on a tie', () => {
     expect(shape(groupPilots(pilots, {}, () => 0))).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});
+
+describe('pilotIntelTitle', () => {
+  const connections = [
+    ['1', '2'],
+    ['2', '3'],
+    ['1', '4'],
+  ].map(([source, target]) => ({ source, target }) as MapConnectionEdge);
+  const title = (mapSystemId: string | null, homeMapSystemId: string | null = '1') =>
+    pilotIntelTitle({
+      systems: [
+        { id: '1', tag: null },
+        { id: '2', tag: 'B' },
+        { id: '3', tag: 'A' },
+        { id: '4', tag: null },
+      ] as MapSystemNode[],
+      connections,
+      homeMapSystemId,
+      mapSystemId,
+    });
+
+  it('names the chain by its first system, anywhere in it', () => {
+    expect(title('2')).toBe('Pilot Intel of Pilots in B Chain');
+    expect(title('3')).toBe('Pilot Intel of Pilots in B Chain');
+    expect(title('1')).toBe('Pilot Intel of Pilots in Home');
+  });
+
+  it('is null without a chain to name', () => {
+    expect(title(null)).toBeNull();
+    expect(title('4')).toBeNull();
+    expect(title('3', null)).toBeNull();
   });
 });
 

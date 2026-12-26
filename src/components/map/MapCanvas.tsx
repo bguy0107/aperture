@@ -184,6 +184,7 @@ import {
   migrateLayout,
   removePanelFromLayout,
 } from '@/lib/map/layout/panels';
+import { pilotIntelTitle } from '@/lib/pilots/panelTitle';
 import { mapLayoutConfigSchema } from '@/lib/map/layout/schema';
 import { setMapLayoutAction } from '@/app/(app)/actions/account';
 import { toast } from 'sonner';
@@ -2327,6 +2328,16 @@ export function MapCanvas({
     }
   };
 
+  const panelTitle = (id: PanelId) =>
+    id === 'pilotIntel'
+      ? pilotIntelTitle({
+          systems: viewData.systems,
+          connections: viewData.connections,
+          homeMapSystemId: viewData.map.homeMapSystemId,
+          mapSystemId: selectedSystem?.id ?? null,
+        })
+      : null;
+
   const panelHeaderRight = (id: PanelId): ReactNode => {
     if (id === 'signatures') {
       return (
@@ -2523,6 +2534,7 @@ export function MapCanvas({
                           onHideMember={handleHide}
                           renderContent={panelContent}
                           renderHeaderRight={panelHeaderRight}
+                          titleFor={panelTitle}
                           contentClassName={(id) =>
                             id === 'canvas' ? 'min-h-0 flex-1 overflow-hidden p-0' : undefined
                           }

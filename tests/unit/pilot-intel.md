@@ -11,5 +11,8 @@ Name order, repeats, unmatched names, ESI batch limits and the name cap, with `e
 ### groupPilots
 Alliance and corporation groups, lone, NPC-corporation and unknown pilots, and rank order.
 
+### pilotIntelTitle
+The chain named by its first system's tag, the Home, and the cases with no name.
+
 ### PilotIntelModule
 Paste-to-links flow, focus release, adding and clearing through the map's route client, failed adds, per-chain lists, danger order and colors, groups that expand, and batched rating, with the route clients mocked.

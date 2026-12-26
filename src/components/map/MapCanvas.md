@@ -118,7 +118,7 @@ A free-form dashboard (the page scrolls). While Blackout is on, a `BlackoutBanne
 - `@/lib/map/subchainGraph` — `computeSubchain` for the client-side delete-subchain preview/highlight; `computeDisconnected` for the delete-disconnected preview/highlight.
 - `@/components/dialogs/MapInfoDialog`, `@/components/dialogs/MapSettingsDialog`, `./AddSystemDialog`, `./PilotRosterButton`, `./BlackoutBanner`, `./SoundToolbarButton`, `./SystemOverlayButton`, `./MapShareIndicator`, `@/components/ui/button`
 - `RoutePlannerModule`, `KillStatsModule`, `InspectorModule`, `SignatureModule`, `SignatureSearchModule`
-- `IntelModule`, `PilotIntelModule` (fed `viewData.pilots`; applies its events through `onBulkPaste`), `StructureModule`, `SystemGraphModule`, `SystemKillboardModule` (both self-fetch per-selected-system from `/api/system/[id]/…`)
+- `IntelModule`, `PilotIntelModule` (fed `viewData.pilots`; applies its events through `onBulkPaste`; its panel title names the selected chain through `pilotIntelTitle`), `StructureModule`, `SystemGraphModule`, `SystemKillboardModule` (both self-fetch per-selected-system from `/api/system/[id]/…`)
 - `TagsModule`, `TheraModule` (global, always-on; `TheraModule` self-fetches `/api/map/[id]/thera` and folds synced edges via `onBulkPaste`)
 - `BookmarkModule` (global, always-on; fed `viewData.signatures` and the held `BookmarkTransit`)
 - Structure REST wrappers in `@/lib/structures/client`

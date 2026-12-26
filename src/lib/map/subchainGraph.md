@@ -63,6 +63,11 @@ The systems sharing `args.systemId`'s chain, where a chain is one branch off the
 
 ---
 
+### homeBranchHead(args): string | null
+The system `args.systemId`'s chain starts from: the one connected straight to the Home, whose tag names the chain. Takes the same arguments as `homeBranch`. `null` for the Home and for a system with no path to it.
+
+---
+
 ### neighborsOf(connections, systemId): string[]
 Direct neighbours of `systemId`, deduplicated and order-stable by first appearance in `connections`. Powers the no-Home fallback submenu (pick which neighbour to keep).
 

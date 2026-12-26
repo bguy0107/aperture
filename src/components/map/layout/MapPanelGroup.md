@@ -13,6 +13,7 @@
 | onHideMember | (panel: PanelId) => void | yes | Called by a tab's close (✕), or the singleton hide button, to hide that panel |
 | renderContent | (id: PanelId) => ReactNode | yes | Renders the active member's body |
 | renderHeaderRight | (id: PanelId) => ReactNode | yes | Renders header actions for the active member (right of the tabs) |
+| titleFor | (id: PanelId) => string \| null \| undefined | no | Replaces the active member's registry title; nullish keeps it |
 | contentClassName | (id: PanelId) => string \| undefined | no | Resolves the body class for the active member; the canvas passes `overflow-hidden` so ReactFlow fills a padding-free cell |
 
 ### Renders
@@ -20,6 +21,7 @@ A full-height `Card` (`gap-0 py-0`) with a thin header bar and a body. The heade
 
 ### Behaviour & Interactions
 - The active member is `group.active` when it is still visible, else the first visible member.
+- A title too long for the header is cut off and shown whole in its tooltip. Inactive tabs always show their registry title.
 - Members present in `hidden` are excluded from the tab strip; a group with no visible members renders nothing (callers filter these out first).
 - The whole header carries `PANEL_DRAG_HANDLE_CLASS` (`ap-panel-drag`), so dragging the header background moves the entire cell; the tab strip and the right-hand controls are wrapped in `PANEL_NO_DRAG_CLASS` (`nodrag`) so tab clicks, tab drags, and buttons don't start an RGL cell drag.
 - **Tab drag (dnd-kit):** each tab (including a singleton's sole tab) is a `useSortable` draggable whose id is its member `PanelId`, inside a `SortableContext` (horizontal). Dragging reorders within the header or, dropped on another group, merges — resolved by the parent via `PanelDndContext`. The header is a `useDroppable` (`grp:<group.id>`); while a foreign panel (one not already a member) hovers it, the header shows a merge-target highlight.
