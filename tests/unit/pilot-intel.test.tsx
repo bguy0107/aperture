@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PilotLookup } from '@/components/sidebar/PilotLookup';
+import { PilotIntelModule } from '@/components/sidebar/PilotIntelModule';
 import type { MapConnectionEdge, MapPilot, MapSystemNode } from '@/types';
 import { resolvePilotList, TooManyNamesError } from '@/lib/pilots/resolvePilots';
 
@@ -57,7 +57,7 @@ describe('resolvePilotList', () => {
   });
 });
 
-describe('PilotLookup', () => {
+describe('PilotIntelModule', () => {
   let container: HTMLDivElement;
   let root: Root;
   const onPilotEvents = vi.fn();
@@ -85,7 +85,7 @@ describe('PilotLookup', () => {
   async function show(selected: string | null, pilots: MapPilot[] = []) {
     await act(async () =>
       root.render(
-        <PilotLookup
+        <PilotIntelModule
           mapId="7"
           system={systems.find((s) => s.id === selected) ?? null}
           systems={systems}

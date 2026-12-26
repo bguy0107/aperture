@@ -100,6 +100,7 @@ import { BookmarkModule } from '@/components/sidebar/BookmarkModule';
 import { TagsModule } from '@/components/sidebar/TagsModule';
 import { TheraModule } from '@/components/sidebar/TheraModule';
 import { IntelModule } from '@/components/sidebar/IntelModule';
+import { PilotIntelModule } from '@/components/sidebar/PilotIntelModule';
 import { StructureModule } from '@/components/sidebar/StructureModule';
 import type { StructureFormValues } from '@/components/sidebar/StructureFormDialog';
 import { InspectorModule, type SelectionRef } from '@/components/sidebar/InspectorModule';
@@ -2276,9 +2277,15 @@ export function MapCanvas({
       case 'intel':
         return (
           <IntelModule
-            mapId={mapId}
             system={selectedSystem}
             intel={selectedSystem ? intel[selectedSystem.systemId] : undefined}
+          />
+        );
+      case 'pilotIntel':
+        return (
+          <PilotIntelModule
+            mapId={mapId}
+            system={selectedSystem}
             systems={viewData.systems}
             connections={viewData.connections}
             homeMapSystemId={viewData.map.homeMapSystemId}

@@ -1304,6 +1304,7 @@ export type PanelId =
   | 'inspector'
   | 'route'
   | 'intel'
+  | 'pilotIntel'
   | 'structure'
   | 'killStats'
   | 'systemGraph'

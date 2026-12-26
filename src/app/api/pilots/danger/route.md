@@ -1,6 +1,6 @@
 ## pilots/danger/route.ts
 
-**Purpose:** zKillboard danger ratings for the Intel panel's pilot lookup.
+**Purpose:** zKillboard danger ratings for the Pilot Intel panel.
 **File:** `src/app/api/pilots/danger/route.ts`
 
 ---

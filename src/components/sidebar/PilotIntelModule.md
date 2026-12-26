@@ -1,7 +1,7 @@
-## PilotLookup
+## PilotIntelModule
 
 **Purpose:** Lists the pilots reported in the selected system's chain, ranked by danger, each with a link to their zKillboard profile. The list is stored on the map and shared by everyone viewing it.
-**File:** `src/components/sidebar/PilotLookup.tsx`
+**File:** `src/components/sidebar/PilotIntelModule.tsx`
 
 ### Props
 
@@ -16,7 +16,7 @@
 | onPilotEvents | (payloads: MapEventPayload[]) => void | yes | Applies the events an add or clear committed |
 
 ### Renders
-A **Pilots In This Chain** paste field with **Add** and **Clear** buttons, then the pilot count, a list of pilots each with a `zKill` link button colored by danger, and any names from this viewer's latest paste that match no character.
+A card with the pilot count, **Add** and **Clear** buttons and a paste field, then a list of pilots each with a `zKill` link button colored by danger, and any names from this viewer's latest paste that match no character. The panel name lives in the dashboard panel's tab.
 
 ### Behaviour & Interactions
 - A chain is one branch off the Home (`homeBranch`). The Home has a list of its own. Without a Home, or with no path to it, the chain is everything connected to the selected system.

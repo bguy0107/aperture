@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { zkillboardCharacterUrl } from '@/lib/integrations/links';
 import { addPilotsOnServer, removePilotsOnServer } from '@/lib/map/client';
 import { homeBranch } from '@/lib/map/subchainGraph';
@@ -58,7 +59,7 @@ function useDanger(pilots: PilotMatch[]) {
   return { danger, rating, retry };
 }
 
-export function PilotLookup({
+export function PilotIntelModule({
   mapId,
   system,
   systems,
@@ -137,49 +138,49 @@ export function PilotLookup({
   const hasResults = listed.length > 0 || notFound.length > 0;
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        <label htmlFor="pilot-lookup" className="text-[10px] uppercase text-muted-foreground">
-          Pilots In This Chain
-        </label>
-        <div className="flex gap-1">
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={!text.trim() || !system}
-            onClick={() => void add(text)}
-          >
-            {adding > 0 ? 'Adding…' : 'Add'}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            disabled={adding > 0 || clearing || (!text && !hasResults)}
-            onClick={() => void clear()}
-          >
-            Clear
-          </Button>
+    <Card size="sm">
+      <CardContent className="flex flex-col gap-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <span className="text-muted-foreground">
+            {hasResults ? <PilotCount listed={listed} danger={danger} rating={rating} /> : null}
+          </span>
+          <div className="flex gap-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={!text.trim() || !system}
+              onClick={() => void add(text)}
+            >
+              {adding > 0 ? 'Adding…' : 'Add'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              disabled={adding > 0 || clearing || (!text && !hasResults)}
+              onClick={() => void clear()}
+            >
+              Clear
+            </Button>
+          </div>
         </div>
-      </div>
-      <textarea
-        id="pilot-lookup"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onPaste={handlePaste}
-        disabled={!system}
-        placeholder={system ? 'Paste the Local member list' : 'Select a system to add pilots'}
-        className={cn(
-          'w-full resize-none rounded-md border border-border bg-background px-2 py-1.5 text-xs outline-none focus:h-20 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40',
-          hasResults ? 'h-8' : 'h-20',
-        )}
-        spellCheck={false}
-      />
-      {hasResults ? (
-        <PilotResults listed={listed} notFound={notFound} danger={danger} rating={rating} />
-      ) : null}
-    </div>
+        <textarea
+          aria-label="Local member list"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onPaste={handlePaste}
+          disabled={!system}
+          placeholder={system ? 'Paste the Local member list' : 'Select a system to add pilots'}
+          className={cn(
+            'w-full resize-none rounded-md border border-border bg-background px-2 py-1.5 text-xs outline-none focus:h-20 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40',
+            hasResults ? 'h-8' : 'h-20',
+          )}
+          spellCheck={false}
+        />
+        {hasResults ? <PilotResults listed={listed} notFound={notFound} danger={danger} /> : null}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -209,29 +210,34 @@ function dangerStyle(value: number | null | undefined): React.CSSProperties | un
   };
 }
 
-function PilotResults({
+function PilotCount({
   listed,
-  notFound,
   danger,
   rating,
 }: {
   listed: PilotMatch[];
-  notFound: string[];
   danger: DangerById;
   rating: boolean;
 }) {
+  const total = listed.length;
+  const unrated = listed.filter((p) => danger[p.characterId] === undefined).length;
+  const count = total === 1 ? '1 pilot' : `${total} pilots`;
+  if (rating) return `${count}, rating ${total - unrated} of ${total}…`;
+  return unrated > 0 ? `${count}, ${unrated} not rated` : count;
+}
+
+function PilotResults({
+  listed,
+  notFound,
+  danger,
+}: {
+  listed: PilotMatch[];
+  notFound: string[];
+  danger: DangerById;
+}) {
   const pilots = [...listed].sort(byDanger(danger));
-  const unrated = pilots.filter((p) => danger[p.characterId] === undefined).length;
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-muted-foreground">
-        {pilots.length === 1 ? '1 pilot' : `${pilots.length} pilots`}
-        {rating
-          ? `, rating ${pilots.length - unrated} of ${pilots.length}…`
-          : unrated > 0
-            ? `, ${unrated} not rated`
-            : null}
-      </span>
       {pilots.length > 0 ? (
         <ul className="flex flex-col gap-1">
           {pilots.map((pilot) => (

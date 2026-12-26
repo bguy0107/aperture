@@ -2,60 +2,33 @@
 
 import { ExternalLink } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { PilotLookup } from '@/components/sidebar/PilotLookup';
-import type { MapConnectionEdge, MapPilot, MapSystemNode } from '@/lib/map/loadMap';
-import type { MapEventPayload } from '@/lib/realtime/protocol';
+import type { MapSystemNode } from '@/lib/map/loadMap';
 import type { SystemIntelSummary } from '@/lib/map/intel';
 import { systemEffectName, type SystemEffectKey } from '@/lib/eve/systemEffects';
 import { systemClassColor, systemEffectColor, trueSecColor } from '@/components/map/styling';
 
 export function IntelModule({
-  mapId,
   system,
   intel,
-  systems,
-  connections,
-  homeMapSystemId,
-  pilots,
-  onPilotEvents,
 }: {
-  mapId: string;
   system: MapSystemNode | null;
   intel: SystemIntelSummary | undefined;
-  systems: MapSystemNode[];
-  connections: MapConnectionEdge[];
-  homeMapSystemId: string | null;
-  pilots: MapPilot[];
-  onPilotEvents: (payloads: MapEventPayload[]) => void;
 }) {
   return (
     <Card size="sm">
-      <CardContent className="grid grid-cols-2 text-xs">
-        <div className="flex min-w-0 flex-col gap-3 pr-3">
-          {!system ? (
-            <p className="text-muted-foreground">Select a system to see intel.</p>
-          ) : (
-            <>
-              <SystemMeta system={system} />
-              <SovereigntyBlock intel={intel} />
-              <FactionWarBlock intel={intel} />
-              <IncursionBlock intel={intel} />
-              <ScoutBlock intel={intel} />
-              {intel ? <ExternalLinks links={intel.links} /> : null}
-            </>
-          )}
-        </div>
-        <div className="min-w-0 border-l border-border pl-3">
-          <PilotLookup
-            mapId={mapId}
-            system={system}
-            systems={systems}
-            connections={connections}
-            homeMapSystemId={homeMapSystemId}
-            pilots={pilots}
-            onPilotEvents={onPilotEvents}
-          />
-        </div>
+      <CardContent className="flex flex-col gap-3 text-xs">
+        {!system ? (
+          <p className="text-muted-foreground">Select a system to see intel.</p>
+        ) : (
+          <>
+            <SystemMeta system={system} />
+            <SovereigntyBlock intel={intel} />
+            <FactionWarBlock intel={intel} />
+            <IncursionBlock intel={intel} />
+            <ScoutBlock intel={intel} />
+            {intel ? <ExternalLinks links={intel.links} /> : null}
+          </>
+        )}
       </CardContent>
     </Card>
   );

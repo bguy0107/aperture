@@ -52,22 +52,16 @@ const INTEL: SystemIntelSummary = {
   },
 };
 
-const PILOTS = { mapId: '1', homeMapSystemId: null, pilots: [], onPilotEvents: () => {} };
-
 describe('IntelModule', () => {
   it('renders selected-system intel', () => {
-    const html = renderToStaticMarkup(
-      <IntelModule system={SYSTEM} intel={INTEL} systems={[SYSTEM]} connections={[]} {...PILOTS} />,
-    );
+    const html = renderToStaticMarkup(<IntelModule system={SYSTEM} intel={INTEL} />);
     expect(html).toContain('The Forge');
     expect(html).toContain('EVE-Scout');
     expect(html).toContain('DOTLAN');
   });
 
   it('renders empty state without a selected system', () => {
-    const html = renderToStaticMarkup(
-      <IntelModule system={null} intel={undefined} systems={[]} connections={[]} {...PILOTS} />,
-    );
+    const html = renderToStaticMarkup(<IntelModule system={null} intel={undefined} />);
     expect(html).toContain('Select a system to see intel.');
   });
 });
