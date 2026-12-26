@@ -30,20 +30,20 @@ export async function pacedZkbRequest<T>(request: () => Promise<T>): Promise<T> 
 }
 
 /**
- * Cache `load` per character for `ttlMs`, keeping at most `max` characters.
+ * Cache `load` per id for `ttlMs`, keeping at most `max` results.
  * Failures are not kept.
  */
-export function cachedByCharacter<T>(
-  load: (characterId: number) => Promise<T>,
+export function cachedById<T>(
+  load: (id: number) => Promise<T>,
   { ttlMs, max }: { ttlMs: number; max: number },
-): (characterId: number) => Promise<T> {
+): (id: number) => Promise<T> {
   const cache = new Map<number, { value: Promise<T>; expiresAt: number }>();
   return (id) => {
     const now = Date.now();
     const hit = cache.get(id);
     if (hit && hit.expiresAt > now) return hit.value;
 
-    // Caching the promise lets two people looking at one pilot share a request.
+    // Caching the promise lets two people asking for one id share a request.
     const value = load(id);
     cache.delete(id);
     cache.set(id, { value, expiresAt: now + ttlMs });

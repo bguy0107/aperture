@@ -1,6 +1,6 @@
 ## zkbRequests.ts
 
-**Purpose:** Shared pacing and in-process caching for per-pilot zKillboard requests.
+**Purpose:** Shared pacing and in-process caching for Pilot Intel's zKillboard requests.
 **File:** `src/lib/pilots/zkbRequests.ts`
 
 ---
@@ -10,5 +10,5 @@ Runs `request` in the next free slot. Request starts are spaced by `PILOT_DANGER
 
 ---
 
-### cachedByCharacter<T>(load, { ttlMs, max }): (characterId: number) => Promise<T>
-Wraps `load` in an in-process cache keyed by character id. Concurrent calls for one character share a load, failures are not kept, and the oldest entry goes once more than `max` are held.
+### cachedById<T>(load, { ttlMs, max }): (id: number) => Promise<T>
+Wraps `load` in an in-process cache keyed by EVE id. Concurrent calls for one id share a load, failures are not kept, and the oldest entry goes once more than `max` are held.

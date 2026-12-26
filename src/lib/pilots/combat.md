@@ -1,18 +1,27 @@
 ## combat.ts
 
-**Purpose:** A pilot's most used ship in wormhole space and the time of their last kill, from zKillboard.
+**Purpose:** Recent zKillboard activity behind the Pilot Intel popups: what a pilot, corporation or alliance flies in wormhole space, a pilot's last kill, and a group's busiest system.
 **File:** `src/lib/pilots/combat.ts`
+
+Every summary makes two paced zKillboard requests (`recentKillmails` through `pacedZkbRequest`), reads only the newest page of each, and is cached in process for `PILOT_COMBAT_TTL_MS`. Each throws the zKillboard client's errors.
+
+The most used ship is tallied over wormhole-space kills and losses together, one use per killmail and pilot. Capsules and anything that is not a ship (structures, fighters) are not counted. A type missing from the SDE counts and is named by its id. On a tie, the most recently used ship wins.
 
 ---
 
 ### combatForPilot(characterId: number): Promise<PilotCombat>
-Makes two paced zKillboard requests (`characterKillmails` through `pacedZkbRequest`) and caches the result in process for `PILOT_COMBAT_TTL_MS`. Throws the zKillboard client's errors.
+The pilot's most used ship and the time of their newest kill in any space; losses don't count as kills.
 
-- The ship is the one the pilot flew on most of their newest page of wormhole-space killmails, kills and losses together. Older killmails are not read. On a tie, the most recently used ship wins.
-- Capsules and anything that is not a ship (structures, fighters) are not counted. A type missing from the SDE counts and is named by its id.
-- The last kill is the newest kill in any space; losses don't count.
+---
+
+### combatForGroup.corporation(id) / combatForGroup.alliance(id): Promise<GroupCombat>
+Covers every member, listed on the map or not. The busiest system is where most of the newest page of kills and losses, in any space, happened; a tie goes to the most recent.
 
 ---
 
 ### Types
-- `PilotCombat` = `{ topShip: { typeId, name, killmails } | null; wormholeKillmails: number; lastKillAt: string | null }`. `killmails` is how many of the `wormholeKillmails` used that ship. Re-exported from `src/types/index.ts`.
+- `TopShip` = `{ typeId; name; uses }`.
+- `PilotCombat` = `{ topShip: TopShip | null; wormholeKillmails: number; lastKillAt: string | null }`.
+- `GroupCombat` = `{ topShip: TopShip | null; wormholeKillmails: number; topSystem: { name; security; killmails } | null; killmails: number; since: string | null }`. `killmails` is how many the system was picked from, the oldest dated `since`.
+
+All re-exported from `src/types/index.ts`.

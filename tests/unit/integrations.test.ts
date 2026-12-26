@@ -11,7 +11,7 @@ import {
 } from '@/lib/integrations/links';
 import {
   characterDanger,
-  characterKillmails,
+  recentKillmails,
   recentKillsForSystem,
   ZkbRateLimitError,
   zkbRecentKillsSchema,
@@ -145,26 +145,38 @@ describe('Stage 13 integration clients', () => {
     await expect(recentKillsForSystem(30000142)).rejects.toBeInstanceOf(ZkbRateLimitError);
   });
 
-  it('reads the ship a character flew, as attacker or victim, newest first', async () => {
-    const kill = (time: string, victim: object, ...attackers: object[]) => ({
+  it('reads what an entity flew, as attacker or victim, newest first', async () => {
+    const mine = { character_id: 7, corporation_id: 70, ship_type_id: 29990 };
+    const mate = { character_id: 8, corporation_id: 70, ship_type_id: 22456 };
+    const kill = (day: string, victim: object, ...attackers: object[]) => ({
       killmail_id: 1,
-      killmail_time: time,
+      killmail_time: `2026-12-${day}T00:00:00Z`,
+      solar_system_id: 31000001,
       victim,
       attackers,
     });
-    mockJson([
-      kill('2026-12-01T00:00:00Z', { character_id: 7, ship_type_id: 670 }, { faction_id: 5 }),
-      kill('2026-12-02T00:00:00Z', { ship_type_id: 587 }, {}, { character_id: 7, ship_type_id: 29990 }),
-      kill('2026-11-30T00:00:00Z', {}, { character_id: 7 }),
+    const body = [
+      kill('01', { character_id: 7, corporation_id: 70, ship_type_id: 670 }, { faction_id: 5 }),
+      kill('03', { ship_type_id: 587 }, {}, mine, mate),
+      kill('02', {}, { character_id: 7 }),
+    ];
+    mockJson(body);
+    const ships = async (...args: Parameters<typeof recentKillmails>) =>
+      (await recentKillmails(...args)).map((k) => [k.time.slice(8, 10), ...k.shipTypeIds]);
+    expect(await ships({ type: 'character', id: 7 }, 'w-space')).toEqual([
+      ['03', 29990],
+      ['02'],
+      ['01', 670],
     ]);
-    await expect(characterKillmails(7, 'w-space')).resolves.toEqual([
-      { time: '2026-12-02T00:00:00Z', shipTypeId: 29990 },
-      { time: '2026-12-01T00:00:00Z', shipTypeId: 670 },
-      { time: '2026-11-30T00:00:00Z', shipTypeId: null },
+    mockJson(body);
+    expect(await ships({ type: 'corporation', id: 70 }, 'all')).toEqual([
+      ['03', 29990, 22456],
+      ['02'],
+      ['01', 670],
     ]);
 
     mockJson([{ killmail_id: 1, zkb: { hash: 'x' } }]);
-    await expect(characterKillmails(7, 'kills')).rejects.toThrow();
+    await expect(recentKillmails({ type: 'character', id: 7 }, 'kills')).rejects.toThrow();
   });
 
   it.each([

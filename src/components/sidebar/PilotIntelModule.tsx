@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ChevronRight, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { GroupPopup } from '@/components/sidebar/GroupPopup';
 import { PilotPopup } from '@/components/sidebar/PilotPopup';
-import { zkillboardCharacterUrl } from '@/lib/integrations/links';
+import { ccpImageUrl, zkillboardCharacterUrl } from '@/lib/integrations/links';
 import { addPilotsOnServer, removePilotsOnServer } from '@/lib/map/client';
 import { homeBranch } from '@/lib/map/subchainGraph';
 import { fetchPilotAffiliationsOnServer, fetchPilotDangerOnServer } from '@/lib/pilots/client';
@@ -282,6 +283,8 @@ function PilotResults({
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const rows = groupPilots(listed, affiliations, (p) => dangerRank(danger[p.characterId]));
 
+  const firstSingle = rows.findIndex((row) => !('pilots' in row));
+
   const toggle = (id: number) =>
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -293,7 +296,7 @@ function PilotResults({
     <div className="flex flex-col gap-2">
       {rows.length > 0 ? (
         <ul className="flex flex-col gap-1">
-          {rows.map((row) =>
+          {rows.map((row, i) =>
             'pilots' in row ? (
               <GroupRow
                 key={`${row.kind}-${row.id}`}
@@ -307,7 +310,10 @@ function PilotResults({
                 onToggle={() => toggle(row.id)}
               />
             ) : (
-              <PilotRow key={row.characterId} pilot={row} value={danger[row.characterId]} />
+              <Fragment key={row.characterId}>
+                {i > 0 && i === firstSingle ? <SinglePilotsDivider /> : null}
+                <PilotRow pilot={row} value={danger[row.characterId]} />
+              </Fragment>
             ),
           )}
         </ul>
@@ -316,6 +322,14 @@ function PilotResults({
         <p className="break-words text-muted-foreground">Not found: {notFound.join(', ')}</p>
       ) : null}
     </div>
+  );
+}
+
+function SinglePilotsDivider() {
+  return (
+    <li className="flex items-center gap-2 py-1 text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+      Single Pilots
+    </li>
   );
 }
 
@@ -336,25 +350,43 @@ function GroupRow({
   const highest = danger[group.pilots[0]!.characterId];
   return (
     <li className="flex flex-col gap-1">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={onToggle}
-        title={`${name}, most dangerous pilot: ${dangerLabel(highest)}`}
-        className="flex items-center gap-1 rounded text-left font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
-      >
-        <ChevronRight
-          className={cn('size-3 shrink-0 transition-transform', expanded && 'rotate-90')}
-          aria-hidden
-        />
-        <span className="truncate">{name}</span>
-        <span
-          style={dangerStyle(highest)}
-          className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5"
-        >
-          {group.pilots.length} pilots
-        </span>
-      </button>
+      <GroupPopup
+        group={group}
+        name={name}
+        trigger={
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={onToggle}
+            className="flex items-center gap-1 rounded text-left font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            <ChevronRight
+              className={cn('size-3 shrink-0 transition-transform', expanded && 'rotate-90')}
+              aria-hidden
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={ccpImageUrl(
+                group.kind === 'alliance' ? 'alliances' : 'corporations',
+                group.id,
+                'logo',
+                64,
+              )}
+              alt=""
+              loading="lazy"
+              className="mr-1 size-6 shrink-0 rounded-sm bg-muted"
+            />
+            <span className="truncate">{name}</span>
+            <span
+              style={dangerStyle(highest)}
+              title={`Most dangerous pilot: ${dangerLabel(highest)}`}
+              className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5"
+            >
+              {group.pilots.length} pilots
+            </span>
+          </button>
+        }
+      />
       {expanded ? (
         <ul className="ml-1.5 flex flex-col gap-1 border-l border-border pl-2.5">
           {group.pilots.map((pilot) => (

@@ -103,39 +103,48 @@ export async function characterDanger(characterId: number): Promise<number | nul
 
 const zkbCombatantSchema = z.object({
   character_id: z.number().int().optional(),
+  corporation_id: z.number().int().optional(),
+  alliance_id: z.number().int().optional(),
   ship_type_id: z.number().int().optional(),
 });
 
-const zkbCharacterKillmailsSchema = z.array(
+const zkbEntityKillmailsSchema = z.array(
   z.object({
     killmail_time: z.string(),
+    solar_system_id: z.number().int(),
     victim: zkbCombatantSchema,
     attackers: z.array(zkbCombatantSchema),
   }),
 );
 
-/** One killmail from a character's side: when it happened and what they flew. */
-export type CharacterKillmail = { time: string; shipTypeId: number | null };
+/** A character, corporation or alliance to read killmails for. */
+export type ZkbEntity = { type: 'character' | 'corporation' | 'alliance'; id: number };
+
+/** One killmail from an entity's side; `shipTypeIds` holds what each of its pilots flew. */
+export type EntityKillmail = { time: string; solarSystemId: number; shipTypeIds: number[] };
 
 /**
- * A character's newest page of killmails, newest first: `kills` anywhere, or
- * kills and losses together in `w-space`. zKillboard sends these with the full
- * ESI body, so no killmail lookups are needed.
+ * An entity's newest page of killmails, newest first: `kills` anywhere, or kills
+ * and losses together, either in `w-space` or in `all` space. zKillboard sends
+ * these with the full ESI body, so no killmail lookups are needed.
  */
-export async function characterKillmails(
-  characterId: number,
-  scope: 'kills' | 'w-space',
-): Promise<CharacterKillmail[]> {
+export async function recentKillmails(
+  { type, id }: ZkbEntity,
+  scope: 'kills' | 'w-space' | 'all',
+): Promise<EntityKillmail[]> {
   const body = await zkbGet(
-    `/api/${scope}/characterID/${characterId}/`,
+    `/api/${scope === 'all' ? '' : `${scope}/`}${type}ID/${id}/`,
     apertureConfig.ZKB_KILLMAILS_TIMEOUT_MS,
   );
-  return zkbCharacterKillmailsSchema
+  return zkbEntityKillmailsSchema
     .parse(body)
-    .map((kill) => {
-      const self = [kill.victim, ...kill.attackers].find((c) => c.character_id === characterId);
-      return { time: kill.killmail_time, shipTypeId: self?.ship_type_id ?? null };
-    })
+    .map((kill) => ({
+      time: kill.killmail_time,
+      solarSystemId: kill.solar_system_id,
+      shipTypeIds: [kill.victim, ...kill.attackers].flatMap((c) =>
+        c[`${type}_id`] === id && c.ship_type_id !== undefined ? [c.ship_type_id] : [],
+      ),
+    }))
     .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
 }
 

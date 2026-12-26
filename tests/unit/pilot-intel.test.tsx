@@ -7,7 +7,7 @@ import { pilotIntelTitle } from '@/lib/pilots/panelTitle';
 import { groupPilots } from '@/lib/pilots/groups';
 import { resolvePilotList, TooManyNamesError } from '@/lib/pilots/resolvePilots';
 
-const mocks = vi.hoisted(() => ({ esiCall: vi.fn(), add: vi.fn(), remove: vi.fn(), danger: vi.fn(), affiliations: vi.fn(), combat: vi.fn() }));
+const mocks = vi.hoisted(() => ({ esiCall: vi.fn(), add: vi.fn(), remove: vi.fn(), danger: vi.fn(), affiliations: vi.fn(), combat: vi.fn(), groupCombat: vi.fn() }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/esi/client', () => ({ esiCall: mocks.esiCall }));
 vi.mock('@/lib/map/client', () => ({
@@ -18,6 +18,7 @@ vi.mock('@/lib/pilots/client', () => ({
   fetchPilotDangerOnServer: mocks.danger,
   fetchPilotAffiliationsOnServer: mocks.affiliations,
   fetchPilotCombatOnServer: mocks.combat,
+  fetchGroupCombatOnServer: mocks.groupCombat,
 }));
 
 beforeEach(() => {
@@ -182,7 +183,7 @@ describe('PilotIntelModule', () => {
   const field = () => container.querySelector('textarea')!;
   const button = (label: string) =>
     [...container.querySelectorAll('button')].find((b) => b.textContent === label)!;
-  const order = () => [...container.querySelectorAll('li > button > img + span')].map((e) => e.textContent);
+  const order = () => [...container.querySelectorAll('li > button:not([aria-expanded]) > img + span')].map((e) => e.textContent);
   const link = (name: string) =>
     [...container.querySelectorAll('a')].find((a) => a.getAttribute('aria-label')!.startsWith(name))!;
 
@@ -262,6 +263,7 @@ describe('PilotIntelModule', () => {
     await show('2', pilots(5));
     expect(mocks.danger).toHaveBeenCalledTimes(1);
     expect(order()).toEqual(['P3', 'P5', 'P2', 'P4', 'P1']);
+    expect(container.textContent).not.toContain('Single Pilots');
     expect(container.textContent).toContain('5 pilots, 1 not rated');
     expect(link('P3 ').style.color).toBe('rgb(240, 66, 66)');
     expect(link('P2 ').style.color).toBe('rgb(66, 240, 66)');
@@ -300,6 +302,26 @@ describe('PilotIntelModule', () => {
     const group = () => container.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
     expect(group().textContent).toBe('Test Alliance2 pilots');
     expect(order()).toEqual(['P3']);
+    expect(container.querySelector('ul')!.children[1]!.textContent).toBe('Single Pilots');
+    expect(group().querySelector('img')!.src).toContain('/alliances/99/logo');
+    mocks.groupCombat.mockResolvedValue({
+      ok: true,
+      data: {
+        topShip: { typeId: 22456, name: 'Sabre', uses: 40 },
+        wormholeKillmails: 90,
+        topSystem: { name: 'J123456', security: 'C5', killmails: 12 },
+        killmails: 200,
+        since: '2026-12-01T10:00:00Z',
+      },
+    });
+    await act(async () => {
+      group().focus();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    expect(mocks.groupCombat).toHaveBeenCalledWith('alliance', 99);
+    const popup = document.querySelector('[data-side]')!.textContent;
+    expect(popup).toContain('J123456 (C5)12 of last 200 kills and losses, since 2026-12-01');
+    expect(popup).toContain('SabreFlown 40 times in last 90 kills and losses');
     await act(async () => group().click());
     expect(group().getAttribute('aria-expanded')).toBe('true');
     expect(order()).toEqual(['P1', 'P2', 'P3']);
@@ -319,7 +341,7 @@ describe('PilotIntelModule', () => {
     mocks.combat.mockResolvedValueOnce({ ok: false, error: 'busy' }).mockResolvedValue({
       ok: true,
       data: {
-        topShip: { typeId: 29990, name: 'Loki', killmails: 23 },
+        topShip: { typeId: 29990, name: 'Loki', uses: 23 },
         wormholeKillmails: 57,
         lastKillAt: at(3 * day),
       },

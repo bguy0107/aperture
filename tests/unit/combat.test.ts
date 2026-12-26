@@ -1,16 +1,18 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { combatForPilot } from '@/lib/pilots/combat';
+import { combatForGroup, combatForPilot } from '@/lib/pilots/combat';
 
-const mocks = vi.hoisted(() => ({ killmails: vi.fn(), types: [] as unknown[] }));
+const mocks = vi.hoisted(() => ({ killmails: vi.fn(), types: [] as unknown[], systems: [] as unknown[] }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/integrations/zkb', async (original) => ({
   ...(await original<object>()),
-  characterKillmails: mocks.killmails,
+  recentKillmails: mocks.killmails,
 }));
 vi.mock('@/db/client', () => {
-  const query = { from: () => query, innerJoin: () => query, where: async () => mocks.types };
-  return { db: { select: () => query } };
+  // Only the ship lookup joins.
+  const ships = { innerJoin: () => ships, where: async () => mocks.types };
+  const from = () => ({ ...ships, where: async () => mocks.systems });
+  return { db: { select: () => ({ from }) } };
 });
 
 const LOKI = 29990;
@@ -21,10 +23,13 @@ const ship = (id: number, name: string) => ({ id, name, groupId: 1, category: 'S
 
 /** Serve `wormhole` ships, newest first, and kill times for any space. */
 function serve(wormhole: (number | null)[], kills: string[] = []) {
-  mocks.killmails.mockImplementation(async (_id: number, scope: string) =>
+  mocks.killmails.mockImplementation(async (_entity: unknown, scope: string) =>
     scope === 'w-space'
-      ? wormhole.map((shipTypeId) => ({ time: '2026-12-01T00:00:00Z', shipTypeId }))
-      : kills.map((time) => ({ time, shipTypeId: SABRE })),
+      ? wormhole.map((shipTypeId) => ({
+          time: '2026-12-01T00:00:00Z',
+          shipTypeIds: shipTypeId === null ? [] : [shipTypeId],
+        }))
+      : kills.map((time) => ({ time, shipTypeIds: [SABRE] })),
   );
 }
 
@@ -45,7 +50,7 @@ describe('combatForPilot', () => {
       ['2026-12-20T10:00:00Z', '2026-12-01T10:00:00Z'],
     );
     expect(await combatForPilot(1)).toEqual({
-      topShip: { typeId: LOKI, name: 'Loki', killmails: 2 },
+      topShip: { typeId: LOKI, name: 'Loki', uses: 2 },
       wormholeKillmails: 3,
       lastKillAt: '2026-12-20T10:00:00Z',
     });
@@ -65,5 +70,29 @@ describe('combatForPilot', () => {
     mocks.killmails.mockClear();
     expect(await combatForPilot(3)).toEqual(empty);
     expect(mocks.killmails).not.toHaveBeenCalled();
+  });
+});
+
+describe('combatForGroup', () => {
+  it('counts every member’s ship, and names the busiest system of all kills and losses', async () => {
+    mocks.types = [ship(LOKI, 'Loki'), ship(SABRE, 'Sabre')];
+    mocks.systems = [{ name: 'J123456', security: 'C5' }];
+    mocks.killmails.mockImplementation(async (entity: { type: string }, scope: string) => {
+      expect(entity).toEqual({ type: 'alliance', id: 99 });
+      return scope === 'w-space'
+        ? [{ shipTypeIds: [LOKI] }, { shipTypeIds: [SABRE, SABRE, LOKI] }, { shipTypeIds: [SABRE] }]
+        : [
+            { time: '2026-12-03T00:00:00Z', solarSystemId: 1, shipTypeIds: [] },
+            { time: '2026-12-02T00:00:00Z', solarSystemId: 2, shipTypeIds: [] },
+            { time: '2026-12-01T00:00:00Z', solarSystemId: 2, shipTypeIds: [] },
+          ];
+    });
+    expect(await combatForGroup.alliance(99)).toEqual({
+      topShip: { typeId: SABRE, name: 'Sabre', uses: 3 },
+      wormholeKillmails: 3,
+      topSystem: { name: 'J123456', security: 'C5', killmails: 2 },
+      killmails: 3,
+      since: '2026-12-01T00:00:00Z',
+    });
   });
 });

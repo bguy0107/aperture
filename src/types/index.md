@@ -27,7 +27,7 @@ The "add system manually" flow re-exports `SystemSearchResult` (`src/lib/map/sys
 
 The structure owner picker re-exports `CorpSearchResult` (`src/lib/structures/corpSearch.ts`) — `{ id, name }` corporation matches for the `StructureFormDialog` autocomplete.
 
-The Pilot Intel panel's per-chain list adds the `ApMapPilot` / `NewApMapPilot` row types and re-exports `MapPilot` (`src/lib/map/loadMap.ts`), `AddPilotsResult` (`src/lib/map/mutations/pilots.ts`), `PilotMatch` / `PilotLookupResult` (`src/lib/pilots/resolvePilots.ts`), `PilotDangerResult` (`src/lib/pilots/danger.ts`), `PilotCombat` (`src/lib/pilots/combat.ts`) and `PilotAffiliation` / `PilotAffiliationsResult` (`src/lib/pilots/affiliations.ts`).
+The Pilot Intel panel's per-chain list adds the `ApMapPilot` / `NewApMapPilot` row types and re-exports `MapPilot` (`src/lib/map/loadMap.ts`), `AddPilotsResult` (`src/lib/map/mutations/pilots.ts`), `PilotMatch` / `PilotLookupResult` (`src/lib/pilots/resolvePilots.ts`), `PilotDangerResult` (`src/lib/pilots/danger.ts`), `PilotGroup` (`src/lib/pilots/groups.ts`), `PilotCombat` / `GroupCombat` / `TopShip` (`src/lib/pilots/combat.ts`) and `PilotAffiliation` / `PilotAffiliationsResult` (`src/lib/pilots/affiliations.ts`).
 
 Defines `UnderglowConfig` (directly defined, not a re-export) — the color/brightness/duration/speed knobs for the versatile map-node underglow (`src/components/map/SystemUnderglow.tsx`), keyed per notification kind in `underglowPresets.ts`.
 

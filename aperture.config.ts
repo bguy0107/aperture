@@ -60,13 +60,13 @@ export const apertureConfig = {
   /** Most pilots kept in the in-process danger cache. */
   PILOT_DANGER_CACHE_MAX: 10_000,
 
-  /** How long a pilot's ship and last-kill summary is reused; zKillboard serves killmail lists an hour stale. */
+  /** How long a pilot's or group's activity summary is reused; zKillboard serves killmail lists an hour stale. */
   PILOT_COMBAT_TTL_MS: 60 * 60 * 1000,
 
-  /** Most pilots kept in the in-process ship and last-kill cache. */
+  /** Most summaries kept in each in-process activity cache (pilots, corporations, alliances). */
   PILOT_COMBAT_CACHE_MAX: 2_000,
 
-  /** Timeout for a character's killmail list, which zKillboard builds on request and sends in full. */
+  /** Timeout for a pilot's or group's killmail list, which zKillboard builds on request and sends in full. */
   ZKB_KILLMAILS_TIMEOUT_MS: 20_000,
 
   /** Pause on pilot requests after a zKillboard rate limit that names no `retry-after`. */

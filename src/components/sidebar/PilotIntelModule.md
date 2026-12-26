@@ -29,8 +29,8 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 - The field shrinks to one line while results are shown, and expands again on focus.
 - Each viewer fetches danger ratings for the pilots they are shown, in batches, and the list re-sorts as each batch lands. Ratings already fetched are kept across chains.
 - Two or more pilots of one alliance are nested in a group named after it; pilots in no alliance are grouped by player corporation the same way (`groupPilots`). Everyone else is listed on their own. Pilots show ungrouped until their affiliation arrives, or if it cannot be looked up.
-- Groups start collapsed and show their pilot count, colored by their most dangerous pilot. Which groups are expanded is each viewer's own.
-- Groups are listed above single pilots and ranked among themselves by their most dangerous pilot.
+- Groups start collapsed and show their corporation or alliance logo and their pilot count, colored by their most dangerous pilot. Which groups are expanded is each viewer's own.
+- Groups are listed above single pilots, with a **Single Pilots** divider between them when there are both, and ranked among themselves by their most dangerous pilot.
 - Single pilots, and the pilots inside a group, are ordered from most dangerous to most snuggly, then pilots without a rating, then pilots with no zKillboard record. Ties keep the order they were reported in.
 - The button color runs from red (dangerous) through yellow to green (snuggly) and is neutral without a rating. Its tooltip and accessible name give the percentages.
 - Rating stops when zKillboard rate-limits the server or a request fails, and starts again when this viewer adds pilots or newly listed pilots need a rating. It covers the newest `PILOT_DANGER_MAX` pilots of the chain; the count line says how many are not rated.
@@ -41,10 +41,11 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 - `onPilotEvents(payloads)` — after a successful add or clear.
 - `fetchPilotDangerOnServer` (`@/lib/pilots/client`), one batch at a time.
 - `fetchPilotAffiliationsOnServer` (`@/lib/pilots/client`), for listed pilots not looked up yet. A failure is retried when the list changes or this viewer adds pilots.
-- `zkillboardCharacterUrl` (`@/lib/integrations/links`).
+- `ccpImageUrl`, `zkillboardCharacterUrl` (`@/lib/integrations/links`).
 
 ### Depends On
 - `homeBranch` (`@/lib/map/subchainGraph`), `groupPilots` (`@/lib/pilots/groups`).
+- `GroupPopup` — the popup on a group's header, about the whole corporation or alliance.
 - `PilotPopup` — each pilot's portrait and name, with their ship and last-kill popup.
 
 ### Local State

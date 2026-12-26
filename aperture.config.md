@@ -26,7 +26,7 @@ A frozen `as const` object exposed as a named export. Grouped by concern:
 **Third-party integrations (read-side)**
 - `PILOT_AFFILIATION_BATCH` — pilots per affiliation request.
 - `PILOT_DANGER_BATCH` / `PILOT_DANGER_MAX` — pilots per danger request, and per pasted list; `PILOT_DANGER_SPACING_MS` / `PILOT_DANGER_BACKOFF_MS` — instance-wide pacing of zKillboard pilot requests; `PILOT_DANGER_TTL_MS` / `PILOT_DANGER_CACHE_MAX` — in-process rating cache.
-- `PILOT_COMBAT_TTL_MS` / `PILOT_COMBAT_CACHE_MAX` — in-process cache of pilots' ship and last-kill summaries; `ZKB_KILLMAILS_TIMEOUT_MS` — timeout for a character's killmail list.
+- `PILOT_COMBAT_TTL_MS` / `PILOT_COMBAT_CACHE_MAX` — in-process caches of pilot, corporation and alliance activity summaries; `ZKB_KILLMAILS_TIMEOUT_MS` — timeout for a pilot's or group's killmail list.
 - `INTEGRATION_REQUEST_TIMEOUT_MS`, `INTEGRATION_USER_AGENT` — shared timeout + UA for zKillboard / EVE-Scout / GitHub.
 - `ZKB_R2Z2_BASE`, `ZKB_FEED_POLL_MS` (≥6s hard floor), `ZKB_FEED_INDEX_REFRESH_MS`, `ZKB_FEED_MAX_CATCHUP` — zKillboard R2Z2 live-feed config.
 - `ZKB_FEED_MAX_KILL_AGE_MS` (10 min) — max age from ESI `killmail_time` a feed kill may have and still flash; older (or undatable) kills are dropped so reprocessed / late-submitted killmails zKB appends to the live sequence don't trigger a phantom underglow.

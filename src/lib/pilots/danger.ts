@@ -1,6 +1,6 @@
 import 'server-only';
 import { characterDanger, ZkbRateLimitError } from '@/lib/integrations/zkb';
-import { cachedByCharacter, pacedZkbRequest } from '@/lib/pilots/zkbRequests';
+import { cachedById, pacedZkbRequest } from '@/lib/pilots/zkbRequests';
 import { apertureConfig } from '../../../aperture.config';
 
 export type PilotDangerResult = {
@@ -13,7 +13,7 @@ export type PilotDangerResult = {
   rateLimited: boolean;
 };
 
-const cachedDanger = cachedByCharacter(
+const cachedDanger = cachedById(
   (id: number) => pacedZkbRequest(() => characterDanger(id)),
   { ttlMs: apertureConfig.PILOT_DANGER_TTL_MS, max: apertureConfig.PILOT_DANGER_CACHE_MAX },
 );
