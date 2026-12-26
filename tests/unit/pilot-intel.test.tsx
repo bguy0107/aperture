@@ -236,6 +236,19 @@ describe('PilotIntelModule', () => {
     expect(field().value).toBe('');
   });
 
+  it('hands names back when none of them match, and warns above the list', async () => {
+    mocks.add.mockResolvedValue({ ok: true, data: { payloads: [], notFound: ['Bob Smiht'] } });
+    await show('2', pilots(1));
+    await paste(' Bob Smiht\r\nbob smiht\n');
+    expect(field().value).toBe('Bob Smiht');
+    const text = container.textContent!;
+    expect(text.indexOf('Not found: Bob Smiht')).toBeLessThan(text.indexOf('P1'));
+    // One that matches is enough to leave the field empty, even if already listed.
+    await paste('P1\nBob Smiht');
+    expect(field().value).toBe('');
+    expect(container.textContent).toContain('Not found: Bob Smiht');
+  });
+
   it('adds a typed name with the Add button', async () => {
     mocks.add.mockResolvedValue(added());
     await show('2');

@@ -148,8 +148,13 @@ export function PilotIntelModule({
       setText((current) => current || list);
       return;
     }
+    const missing = response.data.notFound;
     onPilotEvents(response.data.payloads);
-    setUnmatched({ mapSystemId, names: response.data.notFound });
+    setUnmatched({ mapSystemId, names: missing });
+    // With no match at all, hand the names back so a typo can be fixed.
+    const entered = new Set(list.split('\n').map((line) => line.trim().toLowerCase()));
+    entered.delete('');
+    if (missing.length === entered.size) setText((current) => current || missing.join('\n'));
     retryDanger();
     retryAffiliations();
   }
@@ -233,10 +238,14 @@ export function PilotIntelModule({
           )}
           spellCheck={false}
         />
-        {hasResults ? (
+        {notFound.length > 0 ? (
+          <p role="status" className="max-h-20 shrink-0 overflow-y-auto break-words text-amber-500">
+            Not found: {notFound.join(', ')}
+          </p>
+        ) : null}
+        {listed.length > 0 ? (
           <PilotResults
             listed={listed}
-            notFound={notFound}
             danger={danger}
             affiliations={affiliations}
             names={names}
@@ -288,14 +297,12 @@ function PilotCount({
 
 function PilotResults({
   listed,
-  notFound,
   danger,
   affiliations,
   names,
   onRemove,
 }: {
   listed: PilotMatch[];
-  notFound: string[];
   danger: DangerById;
   affiliations: Record<number, PilotAffiliation | null>;
   names: Record<number, string>;
@@ -339,9 +346,6 @@ function PilotResults({
             ),
           )}
         </ul>
-      ) : null}
-      {notFound.length > 0 ? (
-        <p className="break-words text-muted-foreground">Not found: {notFound.join(', ')}</p>
       ) : null}
     </div>
   );
