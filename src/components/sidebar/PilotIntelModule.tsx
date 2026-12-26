@@ -1,19 +1,21 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ChevronRight, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { zkillboardCharacterUrl } from '@/lib/integrations/links';
 import { addPilotsOnServer, removePilotsOnServer } from '@/lib/map/client';
 import { homeBranch } from '@/lib/map/subchainGraph';
-import { fetchPilotDangerOnServer } from '@/lib/pilots/client';
+import { fetchPilotAffiliationsOnServer, fetchPilotDangerOnServer } from '@/lib/pilots/client';
+import { groupPilots, type PilotGroup } from '@/lib/pilots/groups';
 import { cn } from '@/lib/utils';
 import type {
   MapConnectionEdge,
   MapEventPayload,
   MapPilot,
   MapSystemNode,
+  PilotAffiliation,
   PilotMatch,
 } from '@/types';
 import { apertureConfig } from '../../../aperture.config';
@@ -59,6 +61,37 @@ function useDanger(pilots: PilotMatch[]) {
   return { danger, rating, retry };
 }
 
+/** Corporation and alliance of `pilots`, each asked for once. Null marks one ESI knows nothing of. */
+function useAffiliations(pilots: PilotMatch[]) {
+  const [affiliations, setAffiliations] = useState<Record<number, PilotAffiliation | null>>({});
+  const [names, setNames] = useState<Record<number, string>>({});
+  // The request that last failed; a different one lifts the pause.
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+
+  const key = pilots
+    .map((p) => p.characterId)
+    .filter((id) => affiliations[id] === undefined)
+    .slice(0, apertureConfig.PILOT_AFFILIATION_BATCH)
+    .join(',');
+  const wanted = key !== '' && key !== failedKey;
+
+  useEffect(() => {
+    if (!wanted) return;
+    const ids = key.split(',').map(Number);
+    void fetchPilotAffiliationsOnServer(ids).then((response) => {
+      if (!response.ok) return setFailedKey(key);
+      const found = response.data.affiliations;
+      setNames((prev) => ({ ...prev, ...response.data.names }));
+      setAffiliations((prev) => ({
+        ...prev,
+        ...Object.fromEntries(ids.map((id) => [id, found[id] ?? null])),
+      }));
+    });
+  }, [key, wanted]);
+
+  return { affiliations, names, retry: () => setFailedKey(null) };
+}
+
 export function PilotIntelModule({
   mapId,
   system,
@@ -97,7 +130,8 @@ export function PilotIntelModule({
     return [...byCharacter.values()];
   }, [inChain]);
   const notFound = unmatched && chain.has(unmatched.mapSystemId) ? unmatched.names : [];
-  const { danger, rating, retry } = useDanger(listed);
+  const { danger, rating, retry: retryDanger } = useDanger(listed);
+  const { affiliations, names, retry: retryAffiliations } = useAffiliations(listed);
 
   async function add(list: string) {
     if (!list.trim() || mapSystemId === null) return;
@@ -113,7 +147,8 @@ export function PilotIntelModule({
     }
     onPilotEvents(response.data.payloads);
     setUnmatched({ mapSystemId, names: response.data.notFound });
-    retry();
+    retryDanger();
+    retryAffiliations();
   }
 
   function handlePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
@@ -178,19 +213,23 @@ export function PilotIntelModule({
           )}
           spellCheck={false}
         />
-        {hasResults ? <PilotResults listed={listed} notFound={notFound} danger={danger} /> : null}
+        {hasResults ? (
+          <PilotResults
+            listed={listed}
+            notFound={notFound}
+            danger={danger}
+            affiliations={affiliations}
+            names={names}
+          />
+        ) : null}
       </CardContent>
     </Card>
   );
 }
 
 /** Most dangerous first, then pilots still without a rating, then those with no record. */
-function byDanger(danger: DangerById) {
-  const rank = (pilot: PilotMatch) => {
-    const value = danger[pilot.characterId];
-    return value === undefined ? -1 : (value ?? -2);
-  };
-  return (a: PilotMatch, b: PilotMatch) => rank(b) - rank(a);
+function dangerRank(value: number | null | undefined): number {
+  return value === undefined ? -1 : (value ?? -2);
 }
 
 function dangerLabel(value: number | null | undefined): string {
@@ -230,42 +269,120 @@ function PilotResults({
   listed,
   notFound,
   danger,
+  affiliations,
+  names,
 }: {
   listed: PilotMatch[];
   notFound: string[];
   danger: DangerById;
+  affiliations: Record<number, PilotAffiliation | null>;
+  names: Record<number, string>;
 }) {
-  const pilots = [...listed].sort(byDanger(danger));
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
+  const rows = groupPilots(listed, affiliations, (p) => dangerRank(danger[p.characterId]));
+
+  const toggle = (id: number) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
   return (
     <div className="flex flex-col gap-2">
-      {pilots.length > 0 ? (
+      {rows.length > 0 ? (
         <ul className="flex flex-col gap-1">
-          {pilots.map((pilot) => (
-            <li key={pilot.characterId} className="flex items-center justify-between gap-2">
-              <span className="truncate" title={pilot.name}>
-                {pilot.name}
-              </span>
-              <a
-                href={zkillboardCharacterUrl(pilot.characterId)}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`${pilot.name} on zKillboard, ${dangerLabel(danger[pilot.characterId])}`}
-                title={dangerLabel(danger[pilot.characterId])}
-                style={dangerStyle(danger[pilot.characterId])}
-                className="inline-flex shrink-0 items-center gap-1 rounded border border-border px-1.5 py-0.5 hover:brightness-125"
-              >
-                zKill
-                <ExternalLink className="size-3" />
-              </a>
-            </li>
-          ))}
+          {rows.map((row) =>
+            'pilots' in row ? (
+              <GroupRow
+                key={`${row.kind}-${row.id}`}
+                group={row}
+                name={
+                  names[row.id] ??
+                  `${row.kind === 'alliance' ? 'Alliance' : 'Corporation'} ${row.id}`
+                }
+                danger={danger}
+                expanded={expanded.has(row.id)}
+                onToggle={() => toggle(row.id)}
+              />
+            ) : (
+              <PilotRow key={row.characterId} pilot={row} value={danger[row.characterId]} />
+            ),
+          )}
         </ul>
       ) : null}
       {notFound.length > 0 ? (
-        <p className="break-words text-muted-foreground">
-          Not found: {notFound.join(', ')}
-        </p>
+        <p className="break-words text-muted-foreground">Not found: {notFound.join(', ')}</p>
       ) : null}
     </div>
+  );
+}
+
+function GroupRow({
+  group,
+  name,
+  danger,
+  expanded,
+  onToggle,
+}: {
+  group: PilotGroup;
+  name: string;
+  danger: DangerById;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  // Pilots come ranked, so the first is the group's most dangerous.
+  const highest = danger[group.pilots[0]!.characterId];
+  return (
+    <li className="flex flex-col gap-1">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={onToggle}
+        title={`${name}, most dangerous pilot: ${dangerLabel(highest)}`}
+        className="flex items-center gap-1 rounded text-left font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
+      >
+        <ChevronRight
+          className={cn('size-3 shrink-0 transition-transform', expanded && 'rotate-90')}
+          aria-hidden
+        />
+        <span className="truncate">{name}</span>
+        <span
+          style={dangerStyle(highest)}
+          className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5"
+        >
+          {group.pilots.length} pilots
+        </span>
+      </button>
+      {expanded ? (
+        <ul className="ml-1.5 flex flex-col gap-1 border-l border-border pl-2.5">
+          {group.pilots.map((pilot) => (
+            <PilotRow key={pilot.characterId} pilot={pilot} value={danger[pilot.characterId]} />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+function PilotRow({ pilot, value }: { pilot: PilotMatch; value: number | null | undefined }) {
+  return (
+    <li className="flex items-center justify-between gap-2">
+      <span className="truncate" title={pilot.name}>
+        {pilot.name}
+      </span>
+      <a
+        href={zkillboardCharacterUrl(pilot.characterId)}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`${pilot.name} on zKillboard, ${dangerLabel(value)}`}
+        title={dangerLabel(value)}
+        style={dangerStyle(value)}
+        className="inline-flex shrink-0 items-center gap-1 rounded border border-border px-1.5 py-0.5 hover:brightness-125"
+      >
+        zKill
+        <ExternalLink className="size-3" />
+      </a>
+    </li>
   );
 }

@@ -1,9 +1,14 @@
 ## client.ts
 
-**Purpose:** Browser-side fetch wrapper for the pilot danger route.
+**Purpose:** Browser-side fetch wrappers for the pilot danger and affiliation routes.
 **File:** `src/lib/pilots/client.ts`
 
 ---
 
 ### fetchPilotDangerOnServer(characterIds: number[]): Promise<FetchResult<PilotDangerResult>>
 Posts one batch of character ids to `/api/pilots/danger`; the route rejects more than `apertureConfig.PILOT_DANGER_BATCH`. Failures are toasted by `requestJson`.
+
+---
+
+### fetchPilotAffiliationsOnServer(characterIds: number[]): Promise<FetchResult<PilotAffiliationsResult>>
+Posts character ids to `/api/pilots/affiliations`; the route rejects more than `apertureConfig.PILOT_AFFILIATION_BATCH`. Failures are toasted by `requestJson`.

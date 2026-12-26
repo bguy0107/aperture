@@ -1199,6 +1199,7 @@ export type { ScanTypeRow } from '@/lib/eve/shipTypes';
 
 // zKillboard danger ratings for looked-up pilots (src/lib/pilots/danger.ts).
 export type { PilotDangerResult } from '@/lib/pilots/danger';
+export type { PilotAffiliation, PilotAffiliationsResult } from '@/lib/pilots/affiliations';
 
 // Pasted member-list lookup result (src/lib/pilots/resolvePilots.ts).
 export type { PilotLookupResult, PilotMatch } from '@/lib/pilots/resolvePilots';

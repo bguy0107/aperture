@@ -16,7 +16,7 @@
 | onPilotEvents | (payloads: MapEventPayload[]) => void | yes | Applies the events an add or clear committed |
 
 ### Renders
-A card with the pilot count, **Add** and **Clear** buttons and a paste field, then a list of pilots each with a `zKill` link button colored by danger, and any names from this viewer's latest paste that match no character. The panel name lives in the dashboard panel's tab.
+A card with the pilot count, **Add** and **Clear** buttons and a paste field, then the pilots, each with a `zKill` link button colored by danger, with those who share an alliance or corporation nested under its name, and any names from this viewer's latest paste that match no character. The panel name lives in the dashboard panel's tab.
 
 ### Behaviour & Interactions
 - A chain is one branch off the Home (`homeBranch`). The Home has a list of its own. Without a Home, or with no path to it, the chain is everything connected to the selected system.
@@ -28,6 +28,9 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 - **Clear** empties the field and removes the chain's pilots for everyone; other chains keep theirs. It is disabled while an add is in flight.
 - The field shrinks to one line while results are shown, and expands again on focus.
 - Each viewer fetches danger ratings for the pilots they are shown, in batches, and the list re-sorts as each batch lands. Ratings already fetched are kept across chains.
+- Two or more pilots of one alliance are nested in a group named after it; pilots in no alliance are grouped by corporation the same way (`groupPilots`). Everyone else is listed on their own. Pilots show ungrouped until their affiliation arrives, or if it cannot be looked up.
+- Groups start collapsed and show their pilot count, colored by their most dangerous pilot. Which groups are expanded is each viewer's own.
+- A group is ranked among the other rows by its most dangerous pilot, and its pilots are ranked the same way inside it.
 - Order is most dangerous to most snuggly, then pilots without a rating, then pilots with no zKillboard record. Ties keep the order they were reported in.
 - The button color runs from red (dangerous) through yellow to green (snuggly) and is neutral without a rating. Its tooltip and accessible name give the percentages.
 - Rating stops when zKillboard rate-limits the server or a request fails, and starts again when this viewer adds pilots or newly listed pilots need a rating. It covers the newest `PILOT_DANGER_MAX` pilots of the chain; the count line says how many are not rated.
@@ -37,11 +40,14 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 - `addPilotsOnServer`, `removePilotsOnServer` (`@/lib/map/client`) — failures are toasted there.
 - `onPilotEvents(payloads)` — after a successful add or clear.
 - `fetchPilotDangerOnServer` (`@/lib/pilots/client`), one batch at a time.
+- `fetchPilotAffiliationsOnServer` (`@/lib/pilots/client`), for listed pilots not looked up yet. A failure is retried when the list changes or this viewer adds pilots.
 - `zkillboardCharacterUrl` (`@/lib/integrations/links`).
 
 ### Depends On
-- `homeBranch` (`@/lib/map/subchainGraph`).
+- `homeBranch` (`@/lib/map/subchainGraph`), `groupPilots` (`@/lib/pilots/groups`).
 
 ### Local State
 - `text`, `adding` (adds in flight), `clearing`, `unmatched` (names from the latest add that match no character, and its system).
 - Danger ratings by character id, the ids that got none, and where rating is paused.
+- Affiliations by character id and corporation/alliance names by id.
+- `expanded` — ids of the expanded groups.

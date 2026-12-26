@@ -3,20 +3,25 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PilotIntelModule } from '@/components/sidebar/PilotIntelModule';
 import type { MapConnectionEdge, MapPilot, MapSystemNode } from '@/types';
+import { groupPilots } from '@/lib/pilots/groups';
 import { resolvePilotList, TooManyNamesError } from '@/lib/pilots/resolvePilots';
 
-const mocks = vi.hoisted(() => ({ esiCall: vi.fn(), add: vi.fn(), remove: vi.fn(), danger: vi.fn() }));
+const mocks = vi.hoisted(() => ({ esiCall: vi.fn(), add: vi.fn(), remove: vi.fn(), danger: vi.fn(), affiliations: vi.fn() }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/esi/client', () => ({ esiCall: mocks.esiCall }));
 vi.mock('@/lib/map/client', () => ({
   addPilotsOnServer: mocks.add,
   removePilotsOnServer: mocks.remove,
 }));
-vi.mock('@/lib/pilots/client', () => ({ fetchPilotDangerOnServer: mocks.danger }));
+vi.mock('@/lib/pilots/client', () => ({
+  fetchPilotDangerOnServer: mocks.danger,
+  fetchPilotAffiliationsOnServer: mocks.affiliations,
+}));
 
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.danger.mockResolvedValue({ ok: true, data: { danger: {}, rateLimited: false } });
+  mocks.affiliations.mockResolvedValue({ ok: true, data: { affiliations: {}, names: {} } });
 });
 
 describe('resolvePilotList', () => {
@@ -54,6 +59,34 @@ describe('resolvePilotList', () => {
     await resolvePilotList(names(501));
     expect(mocks.esiCall.mock.calls.map((c) => c[1].body.length)).toEqual([500, 1]);
     await expect(resolvePilotList(names(1001))).rejects.toBeInstanceOf(TooManyNamesError);
+  });
+});
+
+describe('groupPilots', () => {
+  const pilots = [1, 2, 3, 4, 5, 6].map((id) => ({ characterId: id, name: `P${id}` }));
+  const shape = (rows: ReturnType<typeof groupPilots>) =>
+    rows.map((r) => ('pilots' in r ? [r.kind, r.id, ...r.pilots.map((p) => p.characterId)] : r.characterId));
+
+  it('groups by alliance across corporations, else by corporation, ranked by the top pilot', () => {
+    const affiliations = {
+      1: { corporationId: 10, allianceId: 99 },
+      2: { corporationId: 20, allianceId: null },
+      3: { corporationId: 11, allianceId: 99 },
+      4: { corporationId: 20, allianceId: null },
+      5: { corporationId: 30, allianceId: 98 },
+      6: null,
+    };
+    const rank = { 1: 10, 2: 50, 3: 90, 4: 60, 5: 70, 6: 80 } as Record<number, number>;
+    expect(shape(groupPilots(pilots, affiliations, (p) => rank[p.characterId]!))).toEqual([
+      ['alliance', 99, 3, 1],
+      6,
+      5,
+      ['corporation', 20, 4, 2],
+    ]);
+  });
+
+  it('leaves pilots of unknown affiliation alone, in list order on a tie', () => {
+    expect(shape(groupPilots(pilots, {}, () => 0))).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });
 
@@ -209,5 +242,34 @@ describe('PilotIntelModule', () => {
     await show('2', pilots(26));
     expect(container.textContent).toContain('26 pilots');
     expect(container.textContent).not.toContain('not rated');
+  });
+
+  it('nests pilots of one alliance in a collapsed group that expands', async () => {
+    mocks.affiliations.mockResolvedValue({
+      ok: true,
+      data: {
+        affiliations: {
+          1: { corporationId: 10, allianceId: 99 },
+          2: { corporationId: 11, allianceId: 99 },
+          3: { corporationId: 12, allianceId: null },
+        },
+        names: { 99: 'Test Alliance' },
+      },
+    });
+    await show('2', pilots(3));
+    const group = () => container.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    expect(group().textContent).toBe('Test Alliance2 pilots');
+    expect(order()).toEqual(['P3']);
+    await act(async () => group().click());
+    expect(group().getAttribute('aria-expanded')).toBe('true');
+    expect(order()).toEqual(['P1', 'P2', 'P3']);
+    expect(mocks.affiliations).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists pilots ungrouped when affiliations fail, without asking again', async () => {
+    mocks.affiliations.mockResolvedValue({ ok: false, error: 'down' });
+    await show('2', pilots(2));
+    expect(order()).toEqual(['P1', 'P2']);
+    expect(mocks.affiliations).toHaveBeenCalledTimes(1);
   });
 });

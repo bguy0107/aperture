@@ -38,6 +38,9 @@ export const apertureConfig = {
   /** `User-Agent` sent on read-side third-party integration requests. zKillboard rejects a blank UA with 403. */
   INTEGRATION_USER_AGENT: `Aperture/${version}`,
 
+  /** Most pilots one `/api/pilots/affiliations` request may look up; ESI's own cap per call. */
+  PILOT_AFFILIATION_BATCH: 1000,
+
   /** Most pilots one `/api/pilots/danger` request may rate; the Intel panel pages longer lists. */
   PILOT_DANGER_BATCH: 10,
 
