@@ -1,5 +1,6 @@
 import { requestJson, type FetchResult } from '@/lib/http/fetchJson';
 import type {
+  CombatResult,
   GroupCombat,
   PilotAffiliationsResult,
   PilotCombat,
@@ -26,8 +27,8 @@ export function fetchPilotAffiliationsOnServer(
 }
 
 /** Most used wormhole ship and last kill of one pilot. Shows no toast on failure. */
-export function fetchPilotCombatOnServer(characterId: number): Promise<FetchResult<PilotCombat>> {
-  return requestJson<FetchResult<PilotCombat>>(
+export function fetchPilotCombatOnServer(characterId: number): Promise<CombatResult<PilotCombat>> {
+  return requestJson<CombatResult<PilotCombat>>(
     'GET',
     `/api/pilots/${characterId}/combat`,
     undefined,
@@ -39,8 +40,8 @@ export function fetchPilotCombatOnServer(characterId: number): Promise<FetchResu
 export function fetchGroupCombatOnServer(
   kind: PilotGroup['kind'],
   id: number,
-): Promise<FetchResult<GroupCombat>> {
-  return requestJson<FetchResult<GroupCombat>>(
+): Promise<CombatResult<GroupCombat>> {
+  return requestJson<CombatResult<GroupCombat>>(
     'GET',
     `/api/pilots/groups/${kind}/${id}/combat`,
     undefined,

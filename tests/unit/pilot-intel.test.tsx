@@ -423,6 +423,68 @@ describe('PilotIntelModule', () => {
     expect(mocks.combat).toHaveBeenCalledTimes(2);
   });
 
+  it('says zKillboard is still processing while it retries, then shows the data or the reason', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const slow = { ok: false, error: 'zKillboard took too long to answer.', slow: true };
+      const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+      const popup = () => document.querySelector('[data-side]')?.textContent ?? '';
+      let answer!: (value: unknown) => void;
+      mocks.combat
+        .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+        .mockResolvedValue(slow);
+      await act(async () => void show('2', pilots(1)));
+      await wait(50);
+      const name = container.querySelector<HTMLButtonElement>('li > button')!;
+      await act(async () => name.focus());
+      await wait(400);
+      expect(popup()).toContain('Loading from zKillboard');
+      await wait(4_000);
+      expect(popup()).toContain('still processing');
+      await act(async () => answer(slow));
+      expect(popup()).toContain('still processing');
+      await wait(5_000);
+      expect(mocks.combat).toHaveBeenCalledTimes(2);
+      await wait(10_000);
+      expect(popup()).toContain('still processing');
+      await wait(20_000);
+      expect(mocks.combat).toHaveBeenCalledTimes(4);
+      expect(popup()).toContain('zKillboard took too long to answer.');
+
+      await act(async () => name.blur());
+      await wait(400);
+      await act(async () => name.focus());
+      await wait(400);
+      expect(mocks.combat).toHaveBeenCalledTimes(5);
+      mocks.combat.mockResolvedValue({
+        ok: true,
+        data: { topShip: null, wormholeKillmails: 0, lastKillAt: null },
+      });
+      await wait(5_000);
+      expect(popup()).toContain('No kills on record');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops retrying once the popup is closed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+      mocks.combat.mockResolvedValue({ ok: false, error: 'slow', slow: true });
+      await act(async () => void show('2', pilots(1)));
+      await wait(50);
+      const name = container.querySelector<HTMLButtonElement>('li > button')!;
+      await act(async () => name.focus());
+      await wait(400);
+      await act(async () => name.blur());
+      await wait(60_000);
+      expect(mocks.combat).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   const choose = async (text: string, item: string) => {
     const target = [...container.querySelectorAll('button')].find((b) =>
       b.textContent!.startsWith(text),

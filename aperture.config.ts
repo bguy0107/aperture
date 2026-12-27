@@ -69,6 +69,15 @@ export const apertureConfig = {
   /** Timeout for a pilot's or group's killmail list, which zKillboard builds on request and sends in full. */
   ZKB_KILLMAILS_TIMEOUT_MS: 20_000,
 
+  /** How long a combat popup waits before it says that zKillboard is slow. */
+  PILOT_COMBAT_SLOW_MS: 4_000,
+
+  /**
+   * Pauses before a combat popup asks again while zKillboard is slow, one per
+   * retry. zKB queues a list it has no copy of, and has it ready a little later.
+   */
+  PILOT_COMBAT_RETRY_MS: [5_000, 10_000, 20_000],
+
   /** Pause on pilot requests after a zKillboard rate limit that names no `retry-after`. */
   PILOT_DANGER_BACKOFF_MS: 30_000,
 

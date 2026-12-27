@@ -29,6 +29,11 @@ export type GroupCombat = {
   since: string | null;
 };
 
+/** What the combat routes answer. `slow` marks a failure that is worth asking again shortly. */
+export type CombatResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; slow?: boolean };
+
 const CAPSULE_GROUP_ID = 29;
 
 const CACHE = {

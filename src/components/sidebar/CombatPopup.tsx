@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { ccpImageUrl } from '@/lib/integrations/links';
-import type { FetchResult } from '@/lib/http/fetchJson';
-import type { TopShip } from '@/types';
+import type { CombatResult, TopShip } from '@/types';
+import { apertureConfig } from '../../../aperture.config';
 
 export function CombatPopup<T>({
   name,
@@ -14,25 +14,48 @@ export function CombatPopup<T>({
 }: {
   name: string;
   trigger: ReactElement;
-  fetchData: () => Promise<FetchResult<T>>;
+  fetchData: () => Promise<CombatResult<T>>;
   children: (data: T, loadedAt: number) => ReactNode;
 }) {
   const [loaded, setLoaded] = useState<{ data: T; at: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const isOpen = useRef(false);
+  useEffect(() => () => void (isOpen.current = false), []);
 
   async function load() {
     if (loaded || loading) return;
     setLoading(true);
     setError(null);
-    const response = await fetchData();
+    const slowTimer = setTimeout(() => setSlow(true), apertureConfig.PILOT_COMBAT_SLOW_MS);
+    let response = await fetchData();
+    for (const pause of apertureConfig.PILOT_COMBAT_RETRY_MS) {
+      if (response.ok || !response.slow) break;
+      setSlow(true);
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      // Nobody is looking any more; the next open starts over.
+      if (!isOpen.current) break;
+      response = await fetchData();
+    }
+    clearTimeout(slowTimer);
+    setSlow(false);
     setLoading(false);
     if (response.ok) setLoaded({ data: response.data, at: Date.now() });
     else setError(response.error);
   }
 
+  function onOpenChange(open: boolean) {
+    isOpen.current = open;
+    if (open) void load();
+  }
+
+  const waiting = slow
+    ? 'zKillboard is still processing this data. It will appear here when it’s ready…'
+    : 'Loading from zKillboard…';
+
   return (
-    <PreviewCard.Root onOpenChange={(open) => void (open && load())}>
+    <PreviewCard.Root onOpenChange={onOpenChange}>
       <PreviewCard.Trigger delay={300} render={trigger} />
       <PreviewCard.Portal>
         <PreviewCard.Positioner sideOffset={8} side="left" align="start" className="z-50">
@@ -41,7 +64,7 @@ export function CombatPopup<T>({
             {loaded ? (
               <dl className="flex flex-col gap-2">{children(loaded.data, loaded.at)}</dl>
             ) : (
-              <p className="text-muted-foreground">{error ?? 'Checking zKillboard…'}</p>
+              <p className="text-muted-foreground">{error ?? waiting}</p>
             )}
           </PreviewCard.Popup>
         </PreviewCard.Positioner>

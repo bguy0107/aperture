@@ -15,10 +15,10 @@ Posts character ids to `/api/pilots/affiliations`; the route rejects more than `
 
 ---
 
-### fetchPilotCombatOnServer(characterId: number): Promise<FetchResult<PilotCombat>>
+### fetchPilotCombatOnServer(characterId: number): Promise<CombatResult<PilotCombat>>
 Reads `/api/pilots/{characterId}/combat`. Failures are returned without a toast.
 
 ---
 
-### fetchGroupCombatOnServer(kind: 'alliance' | 'corporation', id: number): Promise<FetchResult<GroupCombat>>
+### fetchGroupCombatOnServer(kind: 'alliance' | 'corporation', id: number): Promise<CombatResult<GroupCombat>>
 Reads `/api/pilots/groups/{kind}/{id}/combat`. Failures are returned without a toast.

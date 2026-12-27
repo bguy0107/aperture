@@ -23,5 +23,6 @@ Covers every member, listed on the map or not. The busiest system is where most 
 - `TopShip` = `{ typeId; name; uses }`.
 - `PilotCombat` = `{ topShip: TopShip | null; wormholeKillmails: number; lastKillAt: string | null }`.
 - `GroupCombat` = `{ topShip: TopShip | null; wormholeKillmails: number; topSystem: { name; security; killmails } | null; killmails: number; since: string | null }`. `killmails` is how many the system was picked from, the oldest dated `since`.
+- `CombatResult<T>` = `{ ok: true; data: T } | { ok: false; error: string; slow?: boolean }`: the combat routes' answer. `slow` marks a failure worth asking again shortly.
 
 All re-exported from `src/types/index.ts`.
