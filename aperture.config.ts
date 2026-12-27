@@ -118,6 +118,24 @@ export const apertureConfig = {
    */
   KILLMAIL_CLEANUP_CRON: '20 4 * * *',
 
+  /**
+   * Hours a pilot stays in Pilot Intel after they were last reported there.
+   * Removed by the `pilot-reap` job.
+   */
+  PILOT_RETENTION_HOURS: 24,
+
+  /** Days of `skyhook-refresh` rows kept in `ap_job_run`, below that table's own retention. */
+  SKYHOOK_RUN_RETENTION_DAYS: 3,
+
+  /** How soon after a skyhook refresh the next one may be requested. ESI caches the feed this long. */
+  SKYHOOK_REFRESH_COOLDOWN_MS: 5 * 60_000,
+
+  /** The same, after a refresh that failed. */
+  SKYHOOK_REFRESH_RETRY_MS: 60_000,
+
+  /** Longest a requested skyhook refresh is waited for before the request gives up on it. */
+  SKYHOOK_REFRESH_WAIT_MS: 25_000,
+
   /** Repository slug used by the changelog integration. Must match the `origin` remote. */
   GITHUB_CHANGELOG_REPO: 'KitchenSinkhole/aperture',
 

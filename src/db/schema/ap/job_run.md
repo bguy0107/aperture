@@ -25,5 +25,5 @@ Full-fidelity tasks write two-phase (one row inserted at `started_at`, finalised
 **Index:** `ap_job_run_name_started_at_idx` on `(name, started_at desc)` — supports the per-task "recent runs" lookup used by the operability view.
 
 **Notes:**
-- Daily-partitioned by `started_at` via pg_partman with 14-day retention; old partitions are dropped by the `partition-maintenance` job (no dedicated reaper). The `part_config` row is added by migration 0048.
+- Daily-partitioned by `started_at` via pg_partman with 14-day retention; old partitions are dropped by the `partition-maintenance` job (no dedicated reaper). The same job deletes `skyhook-refresh` rows sooner, after `SKYHOOK_RUN_RETENTION_DAYS`. The `part_config` row is added by migration 0048.
 - graphile-worker's own queue tables (`graphile_worker.jobs` etc.) are created and migrated by its `runMigrations` API on first boot. Those track queued/locked/failed *jobs*; `ap_job_run` is our historical record of *runs* (no FK to the queue).

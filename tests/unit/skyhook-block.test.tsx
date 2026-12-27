@@ -29,7 +29,7 @@ let host: HTMLElement;
 
 function reply(data: Partial<NearbySkyhooks>) {
   fetchMock.mockImplementation(async () =>
-    Response.json({ ok: true, data: { skyhooks: [], refreshedAt: at(-2), ...data } }),
+    Response.json({ ok: true, data: { skyhooks: [], refreshedAt: at(-2), refreshAvailableAt: null, ...data } }),
   );
 }
 
@@ -133,10 +133,41 @@ describe('SkyhookBlock', () => {
     expect(toast.error).toHaveBeenCalledTimes(allowed ? 0 : 1);
   });
 
-  it('warns about a stale or missing feed instead of reporting none', async () => {
+  it('refreshes on click, reloads, and waits out the cooldown', async () => {
     reply({ refreshedAt: at(-40) });
+    await show();
+    const button = host.querySelector<HTMLButtonElement>('[aria-label="Refresh skyhooks"]')!;
+    expect(host.textContent).toContain('Updated 40m ago');
+    expect(button.disabled).toBe(false);
+
+    reply({ skyhooks: [hook({})], refreshedAt: at(0), refreshAvailableAt: at(5) });
+    await act(async () => button.click());
+    expect(fetchMock.mock.calls.slice(-2).map(([url]) => url)).toEqual([
+      '/api/skyhooks/refresh',
+      '/api/system/1/skyhooks?jumps=5',
+    ]);
+    expect(host.querySelectorAll('li')).toHaveLength(1);
+    expect(button.disabled).toBe(true);
+    await advance(6);
+    expect(button.disabled).toBe(false);
+  });
+
+  it('toasts a failed refresh and keeps the list', async () => {
+    toast.error.mockReset();
+    reply({ skyhooks: [hook({})] });
+    await show();
+    fetchMock.mockImplementationOnce(async () => Response.json({ ok: false, error: 'Nope.' }));
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('[aria-label="Refresh skyhooks"]')!.click(),
+    );
+    expect(toast.error).toHaveBeenCalledWith('Nope.');
+    expect(host.querySelectorAll('li')).toHaveLength(1);
+  });
+
+  it('warns about a stale or missing feed instead of reporting none', async () => {
+    reply({ refreshedAt: at(-140) });
     await show(1);
-    expect(host.textContent).toContain('Last updated 40m ago');
+    expect(host.textContent).toContain('Last updated 2h 20m ago');
     reply({ refreshedAt: null });
     await show(2);
     expect(host.textContent).toContain('No skyhook data yet.');

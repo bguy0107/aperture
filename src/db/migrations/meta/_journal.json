@@ -568,6 +568,13 @@
       "when": 1798253771846,
       "tag": "0081_raidable_skyhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798330584200,
+      "tag": "0082_pilot_last_reported",
+      "breakpoints": true
     }
   ]
 }

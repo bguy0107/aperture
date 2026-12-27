@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { JobHelpers } from 'graphile-worker';
 import { db, pool } from '@/db/client';
 import { apJobRun } from '@/db/schema';
@@ -44,6 +44,22 @@ describe.skipIf(!run)('Stage 11.5 partition-maintenance (real Postgres)', () => 
     expect(row!.success).toBe(true);
     expect(row!.errorText).toBeNull();
     expect(row!.notes).toMatchObject({ durationMs: expect.any(Number) });
+  });
+
+  it('drops skyhook-refresh runs after 3 days, and no other job’s', async () => {
+    const names = ['skyhook-refresh', 'partition-test-other'];
+    const mine = inArray(apJobRun.name, names);
+    await db.delete(apJobRun).where(mine);
+    await db.insert(apJobRun).values(
+      names.flatMap((name) => [
+        { name, startedAt: sql`now() - interval '73 hours'` },
+        { name, startedAt: sql`now() - interval '71 hours'` },
+      ]),
+    );
+    await partitionMaintenance.run(null, FAKE_HELPERS);
+    const left = await db.select({ name: apJobRun.name }).from(apJobRun).where(mine);
+    expect(left.map((r) => r.name).sort()).toEqual([names[1], names[1], names[0]]);
+    await db.delete(apJobRun).where(mine);
   });
 
   it('migration 0008 sets the ap_system_stats retention to 60 days', async () => {

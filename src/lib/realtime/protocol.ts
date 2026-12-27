@@ -464,6 +464,8 @@ export const mapEventPayloadSchema = z.discriminatedUnion('kind', [
     pilots: z.array(
       z.object({ id: z.string(), characterId: z.number().int().positive(), name: z.string() }),
     ),
+    // Ids of pilots already listed there and reported again.
+    relisted: z.array(z.string()).optional(),
   }),
   z.object({
     kind: z.literal('pilot.updated'),

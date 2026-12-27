@@ -1,5 +1,7 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, lt, sql } from 'drizzle-orm';
+import { apertureConfig } from '../../../../aperture.config';
 import { db } from '@/db/client';
+import { apJobRun } from '@/db/schema';
 import { withInstrumentation } from '../withInstrumentation';
 import type { JobModule } from '../registry';
 
@@ -20,14 +22,28 @@ import type { JobModule } from '../registry';
  * every row in `partman.part_config`; we keep the call boundary that simple so
  * future partitioned tables (sov, intel) are picked up automatically when their
  * own migration adds a `part_config` row.
+ *
+ * `skyhook-refresh` rows in `ap_job_run` are kept for less time than the table's
+ * partitions, so they are deleted here by name.
  */
 
 const NAME = 'partition-maintenance';
 
-async function maintain(): Promise<{ durationMs: number }> {
+async function maintain(): Promise<{ durationMs: number; skyhookRunsDeleted: number }> {
   const started = Date.now();
   await db.execute(sql`SELECT partman.run_maintenance(p_analyze := false)`);
-  return { durationMs: Date.now() - started };
+  const { rowCount } = await db
+    .delete(apJobRun)
+    .where(
+      and(
+        eq(apJobRun.name, 'skyhook-refresh'),
+        lt(
+          apJobRun.startedAt,
+          sql`now() - make_interval(days => ${apertureConfig.SKYHOOK_RUN_RETENTION_DAYS})`,
+        ),
+      ),
+    );
+  return { durationMs: Date.now() - started, skyhookRunsDeleted: rowCount ?? 0 };
 }
 
 export const partitionMaintenance: JobModule = {

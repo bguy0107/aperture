@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { ContextMenu } from '@base-ui/react/context-menu';
-import { Copy } from 'lucide-react';
+import { Copy, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { persisted } from '@/components/map/useMapHeatmap';
+import { Button } from '@/components/ui/button';
 import { MenuItem } from '@/components/ui/menu';
 import {
   Select,
@@ -13,12 +14,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { requestJson, type FetchResult } from '@/lib/http/fetchJson';
 import { DEFAULT_SKYHOOK_RANGE, SKYHOOK_RANGES } from '@/lib/map/skyhookRange';
 import type { NearbySkyhook, NearbySkyhooks } from '@/types';
 
 const REFETCH_MS = 60_000;
 const TICK_MS = 15_000;
-const STALE_AFTER_MS = 15 * 60_000;
+// A little over the two hours between automatic refreshes.
+const STALE_AFTER_MS = 135 * 60_000;
 
 // The only two planet types that produce reagents, which are what a raid steals.
 const REAGENT_PLANETS: Record<number, string> = { 12: 'Ice', 2015: 'Lava' };
@@ -40,6 +43,8 @@ export function SkyhookBlock({ systemId }: { systemId: number }) {
   const [range, setRange] = useSkyhookRange();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [refreshing, setRefreshing] = useState(false);
+  const [reloads, setReloads] = useState(0);
   const key = `${systemId}:${range}`;
 
   useEffect(() => {
@@ -73,19 +78,42 @@ export function SkyhookBlock({ systemId }: { systemId: number }) {
       clearInterval(timer);
       controller.abort();
     };
-  }, [systemId, range, key]);
+  }, [systemId, range, key, reloads]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(timer);
   }, []);
 
+  async function refresh() {
+    setRefreshing(true);
+    await requestJson<FetchResult<null>>('POST', '/api/skyhooks/refresh');
+    setRefreshing(false);
+    setReloads((n) => n + 1);
+  }
+
   const current = loaded?.key === key ? loaded : null;
+  const availableAt = loaded?.data?.refreshAvailableAt;
+  const cooldown = availableAt ? Date.parse(availableAt) - now : 0;
 
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] uppercase text-muted-foreground">Raidable skyhooks</span>
+        <span
+          className="ml-auto"
+          title={cooldown > 0 ? `Can refresh again in ${duration(cooldown)}` : 'Refresh now'}
+        >
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Refresh skyhooks"
+            disabled={refreshing || cooldown > 0}
+            onClick={() => void refresh()}
+          >
+            <RefreshCw className={refreshing ? 'animate-spin' : undefined} />
+          </Button>
+        </span>
         <Select
           value={range}
           onValueChange={(value) => {
@@ -128,7 +156,9 @@ function SkyhookList({ data, range, now }: { data: NearbySkyhooks; range: number
         <span className="text-destructive">
           Last updated {duration(age)} ago; skyhooks may be missing.
         </span>
-      ) : null}
+      ) : (
+        <span className="text-muted-foreground">Updated {duration(age)} ago</span>
+      )}
       {rows.length === 0 ? (
         <span className="text-muted-foreground">
           None open or opening soon within {range} {range === 1 ? 'jump' : 'jumps'}.

@@ -3,7 +3,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { apMapPilot, apMapSystem } from '@/db/schema';
 import { findShip } from '@/lib/eve/shipTypes';
-import type { MapEventPayload } from '@/lib/realtime/protocol';
+import type { MapEventPatch, MapEventPayload } from '@/lib/realtime/protocol';
 import type { PilotMatch } from '@/lib/pilots/resolvePilots';
 import { commitMapEvent } from './core';
 
@@ -38,9 +38,9 @@ async function inTransaction(
 }
 
 /**
- * List pilots in a system. Ones already listed there are left alone and named in
- * no event, so repeating a paste commits nothing. The system must be on the map
- * and visible.
+ * List pilots in a system. Ones already listed there keep their row and ship, and
+ * their retention clock restarts; events name those by id only. The system must
+ * be on the map and visible.
  */
 export function addPilots(input: {
   mapId: bigint;
@@ -49,7 +49,8 @@ export function addPilots(input: {
   pilots: PilotMatch[];
 }): Promise<PilotMutationResult> {
   return inTransaction(async (tx) => {
-    // Locked so a concurrent removal can't leave pilots behind on a hidden system.
+    // Locked so a concurrent removal can't leave pilots behind on a hidden system,
+    // and so two pastes into one system can't deadlock on each other's rows.
     const [system] = await tx
       .select({ id: apMapSystem.id })
       .from(apMapSystem)
@@ -60,7 +61,7 @@ export function addPilots(input: {
           eq(apMapSystem.visible, true),
         ),
       )
-      .for('share');
+      .for('no key update');
     if (!system) throw new Error('System not found on map.');
     if (input.pilots.length === 0) return [];
 
@@ -74,24 +75,40 @@ export function addPilots(input: {
           name: p.name,
         })),
       )
-      .onConflictDoNothing()
-      .returning();
+      .onConflictDoUpdate({
+        target: [apMapPilot.mapSystemId, apMapPilot.eveCharacterId],
+        set: { lastReportedAt: sql`now()` },
+      })
+      .returning({
+        id: apMapPilot.id,
+        eveCharacterId: apMapPilot.eveCharacterId,
+        name: apMapPilot.name,
+        // A row this statement inserted, rather than updated, has no xmax.
+        added: sql<boolean>`xmax = 0`,
+      });
+
+    const mapSystemId = input.mapSystemId.toString();
+    const added = rows
+      .filter((row) => row.added)
+      .map((row) => ({
+        id: row.id.toString(),
+        characterId: Number(row.eveCharacterId),
+        name: row.name,
+      }));
+    const relisted = rows.filter((row) => !row.added).map((row) => row.id.toString());
+    const patches: MapEventPatch<'pilot.added'>[] = [
+      ...chunk(added, PILOTS_PER_EVENT).map((pilots) => ({ mapSystemId, pilots })),
+      ...chunk(relisted, IDS_PER_EVENT).map((ids) => ({ mapSystemId, pilots: [], relisted: ids })),
+    ];
 
     const payloads: MapEventPayload[] = [];
-    for (const batch of chunk(rows, PILOTS_PER_EVENT)) {
+    for (const patch of patches) {
       const result = await commitMapEvent({
         mapId: input.mapId,
         characterId: input.characterId,
         kind: 'pilot.added',
         tx,
-        mutate: async () => ({
-          mapSystemId: input.mapSystemId.toString(),
-          pilots: batch.map((row) => ({
-            id: row.id.toString(),
-            characterId: Number(row.eveCharacterId),
-            name: row.name,
-          })),
-        }),
+        mutate: async () => patch,
       });
       if (result.ok) payloads.push(result.data);
     }

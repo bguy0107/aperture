@@ -11,6 +11,7 @@ import { locationPoll } from './tasks/locationPoll';
 import { mapPurge } from './tasks/mapPurge';
 import { metricsSnapshot } from './tasks/metricsSnapshot';
 import { partitionMaintenance } from './tasks/partitionMaintenance';
+import { pilotReap } from './tasks/pilotReap';
 import { sdeIngest } from './tasks/sdeIngest';
 import { sdeRefresh } from './tasks/sdeRefresh';
 import { signatureReap } from './tasks/signatureReap';
@@ -64,12 +65,14 @@ const modules: readonly JobModule[] = [
   eolExpiry,
   expiredConnections,
   mapPurge,
+  // Pilot Intel entries nobody has reported for a day.
+  pilotReap,
   // Per-system stats refresh from ESI.
   systemStatsRefresh,
   sovFwRefresh,
   // Active-incursion feed from ESI (5-min ESI cache).
   incursionRefresh,
-  // Raidable-skyhook feed from ESI (5-min ESI cache).
+  // Raidable-skyhook feed from ESI (2-hourly, and on request from the Intel panel).
   skyhookRefresh,
   // Age-by-kill-time retention reaper for the universe_killmail cache.
   killmailCleanup,

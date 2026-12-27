@@ -21,6 +21,8 @@ export const apMapPilot = pgTable(
     name: text('name').notNull(),
     // The ship a viewer says they are flying; null is unknown.
     shipTypeId: integer('ship_type_id').references(() => universeType.id, { onDelete: 'set null' }),
+    // When a paste last named them here; `pilot-reap` removes the row a day later.
+    lastReportedAt: timestamp('last_reported_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

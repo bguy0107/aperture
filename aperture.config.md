@@ -31,6 +31,8 @@ A frozen `as const` object exposed as a named export. Grouped by concern:
 - `ZKB_R2Z2_BASE`, `ZKB_FEED_POLL_MS` (≥6s hard floor), `ZKB_FEED_INDEX_REFRESH_MS`, `ZKB_FEED_MAX_CATCHUP` — zKillboard R2Z2 live-feed config.
 - `ZKB_FEED_MAX_KILL_AGE_MS` (10 min) — max age from ESI `killmail_time` a feed kill may have and still flash; older (or undatable) kills are dropped so reprocessed / late-submitted killmails zKB appends to the live sequence don't trigger a phantom underglow.
 - `GITHUB_CHANGELOG_REPO`, `GITHUB_CHANGELOG_REVALIDATE_S` — GitHub releases changelog feed.
+- `PILOT_RETENTION_HOURS` — how long a pilot stays in Pilot Intel after their last report (`pilot-reap`).
+- `SKYHOOK_RUN_RETENTION_DAYS` — how long `skyhook-refresh` rows stay in `ap_job_run`; `SKYHOOK_REFRESH_COOLDOWN_MS` / `SKYHOOK_REFRESH_RETRY_MS` — instance-wide gap between requested refreshes, after a success and after a failure; `SKYHOOK_REFRESH_WAIT_MS` — how long a request waits for its refresh.
 - `KILLMAIL_CACHE_RETENTION_DAYS` (30), `KILLMAIL_CLEANUP_CRON` — retention window and daily sweep cadence for the `universe_killmail` cache reaper (`killmail-cleanup`).
 
 **Realtime / WebSocket**

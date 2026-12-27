@@ -203,7 +203,8 @@ export function describeMapEvent(event: MapEventPayload, ctx: WebhookEventContex
     case 'note.deleted':
       return `removed note **${event.title}**`;
     case 'pilot.added': {
-      const count = event.pilots.length === 1 ? '1 pilot' : `${event.pilots.length} pilots`;
+      const total = event.pilots.length + (event.relisted?.length ?? 0);
+      const count = total === 1 ? '1 pilot' : `${total} pilots`;
       return `listed ${count} seen in **${ctx.systemName ?? 'a system'}**`;
     }
     case 'pilot.updated':

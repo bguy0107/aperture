@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { eq, inArray, sql } from 'drizzle-orm';
+import type { JobHelpers } from 'graphile-worker';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db, pool } from '@/db/client';
 import {
+  apJobRun,
   apMap,
   apMapEvent,
   apMapPilot,
@@ -16,6 +18,7 @@ import {
 } from '@/db/schema';
 import { addPilots, removePilots, setPilotShip } from '@/lib/map/mutations/pilots';
 import { listShips } from '@/lib/eve/shipTypes';
+import { pilotReap } from '@/lib/jobs/tasks/pilotReap';
 import { addSystem, removeSystem } from '@/lib/map/mutations/systems';
 
 /** Reported-pilot mutations against real Postgres, including the `pg_notify` size ceiling. */
@@ -94,6 +97,7 @@ describe.skipIf(!run)('reported pilots (real Postgres)', () => {
       await db.delete(apMapEvent).where(inArray(apMapEvent.mapId, ids));
       await db.delete(apMap).where(inArray(apMap.id, ids));
     }
+    await db.delete(apJobRun).where(eq(apJobRun.name, 'pilot-reap'));
     await db.delete(universeType).where(inArray(universeType.id, TYPES));
     await db.delete(universeGroup).where(inArray(universeGroup.id, [HULL, MODULE]));
     await db.delete(universeCategory).where(eq(universeCategory.id, MODULE_CATEGORY));
@@ -109,14 +113,20 @@ describe.skipIf(!run)('reported pilots (real Postgres)', () => {
     name: `${i}`.padEnd(37, 'x'),
   }));
 
-  it('adds a full-size list, skips repeats, and clears it again', async () => {
+  it('adds a full-size list, relists repeats by id, and clears it again', async () => {
     const add = () => addPilots({ mapId, mapSystemId, characterId: null, pilots });
     const first = await add();
     if (!first.ok) throw new Error(first.error);
     const added = first.data.flatMap((e) => (e.kind === 'pilot.added' ? e.pilots : []));
     expect(added).toHaveLength(1000);
     expect(await count()).toBe(1000);
-    expect(await add()).toEqual({ ok: true, data: [] });
+    const again = await add();
+    if (!again.ok) throw new Error(again.error);
+    const relisted = again.data.flatMap((e) =>
+      e.kind === 'pilot.added' && e.pilots.length === 0 ? (e.relisted ?? []) : [],
+    );
+    expect(relisted.sort()).toEqual(added.map((p) => p.id).sort());
+    expect(await count()).toBe(1000);
 
     const pilotIds = added.map((p) => BigInt(p.id));
     expect(await removePilots({ mapId: mapId + 1n, characterId: null, pilotIds })).toEqual({
@@ -174,6 +184,30 @@ describe.skipIf(!run)('reported pilots (real Postgres)', () => {
     expect(await set(null)).toMatchObject({ ok: true, data: [{ shipName: null }] });
     expect(await stored()).toEqual([null, null]);
     await removePilots({ mapId, characterId: null, pilotIds: [first, second] });
+  });
+
+  it('reaps pilots a day after their last report, and keeps ones pasted again', async () => {
+    const add = (some: typeof pilots) =>
+      addPilots({ mapId, mapSystemId, characterId: null, pilots: some });
+    await add(pilots.slice(0, 400));
+    await db
+      .update(apMapPilot)
+      .set({ lastReportedAt: sql`now() - interval '25 hours'`, shipTypeId: HULL })
+      .where(eq(apMapPilot.mapId, mapId));
+    await add(pilots.slice(0, 1));
+
+    await db.update(apMap).set({ deletedAt: sql`now()` }).where(eq(apMap.id, mapId));
+    await pilotReap.run(null, {} as JobHelpers);
+    expect(await count()).toBe(400);
+    await db.update(apMap).set({ deletedAt: null }).where(eq(apMap.id, mapId));
+
+    const before = await db.$count(apMapEvent, eq(apMapEvent.mapId, mapId));
+    await pilotReap.run(null, {} as JobHelpers);
+    const left = await db.select().from(apMapPilot).where(eq(apMapPilot.mapId, mapId));
+    expect(left).toMatchObject([{ name: pilots[0]!.name, shipTypeId: HULL }]);
+    // 399 removals, 300 to an event.
+    expect(await db.$count(apMapEvent, eq(apMapEvent.mapId, mapId))).toBe(before + 2);
+    await removePilots({ mapId, characterId: null, pilotIds: [left[0]!.id] });
   });
 
   it('drops the list with its system, and refuses to add to a removed one', async () => {

@@ -10,8 +10,10 @@
 - `cron`: `'5 4 * * *'` (04:05 UTC daily — well clear of the 11:00 EVE downtime window and of the :00/:15/:30 cron slots used by the other jobs).
 - `run`: `withInstrumentation('partition-maintenance', maintain)`.
 
-### maintain(): { durationMs }
+### maintain(): { durationMs, skyhookRunsDeleted }
 Single `SELECT partman.run_maintenance(p_analyze := false)`. Passing no parent argument runs maintenance over every row in `partman.part_config`, so any future partitioned table (sov, intel, etc.) registers its own retention via its own migration and is picked up by this job automatically. `ap_job_run.notes.durationMs` captures the runtime.
+
+Then deletes `skyhook-refresh` rows from `ap_job_run` older than `SKYHOOK_RUN_RETENTION_DAYS`, which is shorter than the table's partition retention.
 
 ### Notes
 - **`p_analyze := false`** — partman would otherwise run `ANALYZE` on each newly-created partition. We skip it because the partitions are immediately written into (Postgres autovacuum will analyze them in due course) and the synchronous ANALYZE on a fresh empty partition is pure overhead.

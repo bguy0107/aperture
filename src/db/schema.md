@@ -57,7 +57,7 @@ Per-table detail in the companion `.md` beside each schema file. Live beside the
 | `universeSovereigntyMap` | `universe_sovereignty_map` | `system_id` int PK → system **CASCADE**, `faction_id`/`alliance_id`/`corporation_id` bigint. `sov-fw-refresh` |
 | `universeFactionWarSystem` | `universe_faction_war_system` | `system_id` int PK → system **CASCADE**, `owner_faction_id`/`occupier_faction_id` bigint, `contested` text, `victory_points`/`victory_points_threshold` int. `sov-fw-refresh` |
 | `universeIncursion` | `universe_incursion` | `constellation_id` int PK → constellation **CASCADE**, `faction_id` bigint, `staging_solar_system_id` int, `has_boss` bool, `influence` double, `state`/`type` text, `infested_solar_systems` jsonb (`number[]`). `incursion-refresh` (5-min, full replace) |
-| `universeRaidableSkyhook` | `universe_raidable_skyhook` | `planet_id` int PK, `system_id` → system **CASCADE**, `raidable_from`/`raidable_until` timestamptz. `skyhook-refresh` (5-min, full replace) |
+| `universeRaidableSkyhook` | `universe_raidable_skyhook` | `planet_id` int PK, `system_id` → system **CASCADE**, `raidable_from`/`raidable_until` timestamptz. `skyhook-refresh` (2-hourly and on request, full replace) |
 | `universePlanet` | `universe_planet` | `id` int PK, `system_id` → system **CASCADE**, `name` text, `type_id` int. Planets seen in the skyhook feed, filled once each by `skyhook-refresh` |
 | `universeEntityName` | `universe_entity_name` | `id` bigint PK, `category` text, `name` text, `last_fetched_at` timestamptz. Generic id→name cache (faction/alliance/corp); warmed by the refresh jobs, read by the intel module |
 

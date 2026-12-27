@@ -25,6 +25,7 @@ A card with the pilot count, **Add** and **Clear** buttons and a paste field, th
 - Pasting adds the list at once, leaves the field empty, and drops focus from it, so a followed character's jumps are not held off by it.
 - Typed text is added with **Enter** or the **Add** button, which also empty the field; Enter drops focus from it too. Shift+Enter starts a new line. A failed add, or one where no name matches a character, puts its names back if the field is still empty.
 - A pilot reported more than once in a chain is listed once.
+- A pilot drops off for everyone 24 hours after they were last reported in a system. Pasting them there again restarts the 24 hours and keeps their ship.
 - **Clear** empties the field and removes the chain's pilots for everyone; other chains keep theirs. It is disabled while an add is in flight.
 - Right-clicking a pilot, inside a group or not, offers to remove them; right-clicking a group's header offers to remove all its listed pilots. Either applies to this chain, for everyone, wherever in it they were reported. Adding a removed pilot again lists them again.
 - A pilot's menu also offers **Set Current Ship**, which takes only EVE ships and is saved for everyone, on every report of the pilot in this chain. A pilot shows as Unknown until one is set. When a pilot has several reports, the latest with a ship decides what is shown.

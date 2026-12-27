@@ -1,8 +1,8 @@
 import { index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { universeSystem } from './geography';
 
-// Raidable skyhooks from ESI (`/skyhooks/raidable`), full-replaced every ~5 min
-// by the `skyhook-refresh` job. The feed lists only skyhooks whose theft window
+// Raidable skyhooks from ESI (`/skyhooks/raidable`), full-replaced by each
+// `skyhook-refresh` run. The feed lists only skyhooks whose theft window
 // is open or opens shortly, so a skyhook missing here is not proof it is absent.
 export const universeRaidableSkyhook = pgTable(
   'universe_raidable_skyhook',

@@ -8,7 +8,7 @@ Each mutation runs in one transaction. Adds and removals emit one event per batc
 ---
 
 ### addPilots({ mapId, mapSystemId, characterId, pilots })
-Lists pilots in a system and emits `pilot.added`. Pilots already listed in that system are skipped. Fails when the system is not a visible system of `mapId`; the system row is share-locked, so a concurrent removal cannot leave pilots on a hidden system.
+Lists pilots in a system and emits `pilot.added`. Pilots already listed in that system keep their row and ship; their `last_reported_at` is reset, and the event names them by id under `relisted`. Fails when the system is not a visible system of `mapId`; the system row is locked, so a concurrent removal cannot leave pilots on a hidden system and concurrent adds to one system run in turn.
 
 ---
 

@@ -1670,6 +1670,8 @@ export type NearbySkyhook = {
 
 export type NearbySkyhooks = {
   skyhooks: NearbySkyhook[];
-  /** When the feed was last refreshed, or null when it hasn't been in the past day. */
+  /** When the feed was last refreshed, or null when no refresh is on record. */
   refreshedAt: string | null;
+  /** When a new refresh may be requested; null when it may be at once. */
+  refreshAvailableAt: string | null;
 };

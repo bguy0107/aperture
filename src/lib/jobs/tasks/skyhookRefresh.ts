@@ -1,6 +1,12 @@
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '@/db/client';
-import { universePlanet, universeRaidableSkyhook, universeSystem } from '@/db/schema';
+import {
+  apMap,
+  apMapSystem,
+  universePlanet,
+  universeRaidableSkyhook,
+  universeSystem,
+} from '@/db/schema';
 import { esiCall } from '@/lib/esi/client';
 import {
   raidableSkyhooksSchema,
@@ -15,12 +21,15 @@ const NAME = 'skyhook-refresh';
 /** Planet lookups in flight at once. */
 const PLANET_CONCURRENCY = 5;
 
-async function refresh(): Promise<{
-  fetched: number;
-  stored: number;
-  planetsAdded: number;
-  planetsMissing: number;
-}> {
+type RefreshNotes =
+  | { skipped: true }
+  | { fetched: number; stored: number; planetsAdded: number; planetsMissing: number };
+
+async function refresh(payload: unknown): Promise<RefreshNotes> {
+  // graphile-worker adds `_cron` to scheduled runs; a requested run always refreshes.
+  const scheduled = typeof payload === 'object' && payload !== null && '_cron' in payload;
+  if (scheduled && !(await anyNullSecOnMaps())) return { skipped: true };
+
   const { skyhooks } = await esiCall('getRaidableSkyhooks', { schema: raidableSkyhooksSchema });
 
   const systemIds = [...new Set(skyhooks.map((s) => s.solar_system_id))];
@@ -54,6 +63,20 @@ async function refresh(): Promise<{
 
   const planets = await addMissingPlanets(rows.map((r) => r.planetId));
   return { fetched: skyhooks.length, stored: rows.length, ...planets };
+}
+
+/** Whether any live map currently shows a null-sec system. */
+async function anyNullSecOnMaps(): Promise<boolean> {
+  const rows = await db
+    .select({ id: apMapSystem.id })
+    .from(apMapSystem)
+    .innerJoin(apMap, eq(apMap.id, apMapSystem.mapId))
+    .innerJoin(universeSystem, eq(universeSystem.id, apMapSystem.systemId))
+    .where(
+      and(eq(apMapSystem.visible, true), isNull(apMap.deletedAt), eq(universeSystem.security, '0.0')),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 /** Best-effort: a planet whose lookup fails stays missing until the next run. */
@@ -102,10 +125,8 @@ async function addMissingPlanets(
 
 export const skyhookRefresh: JobModule = {
   name: NAME,
-  // ESI caches `/skyhooks/raidable` for 5 minutes.
-  cron: '*/5 * * * *',
-  // A full-replace of the current ESI snapshot: the next tick supersedes a
-  // failed run entirely, so retrying past it is only ever duplicate work.
+  cron: '0 */2 * * *',
+  // A failed run is reported to whoever asked for it, and they can ask again.
   maxAttempts: 1,
   run: withInstrumentation(NAME, refresh),
 };

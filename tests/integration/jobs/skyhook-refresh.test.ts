@@ -1,11 +1,13 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { eq, inArray } from 'drizzle-orm';
-import type { JobHelpers } from 'graphile-worker';
+import { eq, inArray, sql } from 'drizzle-orm';
+import { runMigrations, type JobHelpers } from 'graphile-worker';
 import { db, pool } from '@/db/client';
 import {
   apJobRun,
+  apMap,
+  apMapSystem,
   universeConstellation,
   universePlanet,
   universeRaidableSkyhook,
@@ -21,7 +23,7 @@ vi.mock('@/lib/esi/client', async (importOriginal) => {
 
 import { esiCall } from '@/lib/esi/client';
 import { skyhookRefresh } from '@/lib/jobs/tasks/skyhookRefresh';
-import { skyhooksNear } from '@/lib/map/skyhooks';
+import { requestSkyhookRefresh, skyhooksNear } from '@/lib/map/skyhooks';
 
 const run = process.env.RUN_DB_TESTS === '1';
 const HELPERS = {} as unknown as JobHelpers;
@@ -56,7 +58,31 @@ function serve(skyhooks: ReturnType<typeof hook>[], failPlanets: number[] = []) 
 const planetCalls = () =>
   mockedEsiCall.mock.calls.filter(([opKey]) => opKey === 'getUniversePlanet').length;
 
+const feedCalls = () =>
+  mockedEsiCall.mock.calls.filter(([opKey]) => opKey === 'getRaidableSkyhooks').length;
+
+const jobs = async () =>
+  (
+    await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from graphile_worker.jobs where key = 'skyhook-refresh'`,
+    )
+  ).rows[0]!.n;
+
+/** Stand in for the worker: run the job once it is queued. */
+async function work() {
+  while ((await jobs()) === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+  await db.execute(sql`select graphile_worker.remove_job('skyhook-refresh')`);
+  await Promise.resolve(skyhookRefresh.run({}, HELPERS)).catch(() => {});
+}
+
+const age = (minutes: number) =>
+  db
+    .update(apJobRun)
+    .set({ startedAt: sql`${apJobRun.startedAt} - make_interval(mins => ${minutes})` })
+    .where(eq(apJobRun.name, 'skyhook-refresh'));
+
 async function cleanup() {
+  await db.delete(apMap).where(eq(apMap.name, 'skyhook-test'));
   await db.delete(apJobRun).where(eq(apJobRun.name, 'skyhook-refresh'));
   await db.delete(universeStargateEdge).where(inArray(universeStargateEdge.fromSystemId, SYSTEMS));
   await db.delete(universeSystem).where(inArray(universeSystem.id, SYSTEMS));
@@ -67,6 +93,7 @@ async function cleanup() {
 describe.skipIf(!run)('skyhook-refresh (real Postgres)', () => {
   beforeAll(async () => {
     await migrate(db, { migrationsFolder: 'src/db/migrations' });
+    await runMigrations({ pgPool: pool });
     await cleanup();
     await db.insert(universeRegion).values({ id: AREA, name: 'Hook Region' });
     await db
@@ -122,6 +149,63 @@ describe.skipIf(!run)('skyhook-refresh (real Postgres)', () => {
     expect(after.skyhooks).toMatchObject([
       { planetName: `Planet ${planetOf(A)}`, planetTypeId: 2015 },
     ]);
+  });
+
+  it('runs on schedule only while a live map shows a null-sec system', async () => {
+    // Other suites' maps would satisfy the check too.
+    const others = await db.$count(apMapSystem, eq(apMapSystem.visible, true));
+    serve([hook(A, -10, 50)]);
+    const scheduled = () => skyhookRefresh.run({ _cron: { ts: at(0) } }, HELPERS);
+    if (others === 0) {
+      await scheduled();
+      expect(feedCalls()).toBe(0);
+      expect(await skyhooksNear(A, 0)).toEqual({
+        skyhooks: [],
+        refreshedAt: null,
+        refreshAvailableAt: null,
+      });
+    }
+
+    const [map] = await db
+      .insert(apMap)
+      .values({ name: 'skyhook-test', scope: 'all', type: 'private' })
+      .returning({ id: apMap.id });
+    await db.insert(apMapSystem).values({ mapId: map!.id, systemId: A, visible: true });
+    await scheduled();
+    expect(feedCalls()).toBe(1);
+
+    if (others === 0) {
+      await db.update(apMap).set({ deletedAt: sql`now()` }).where(eq(apMap.id, map!.id));
+      await scheduled();
+      expect(feedCalls()).toBe(1);
+    }
+  });
+
+  it('refreshes on request, once per cooldown, and sooner after a failure', async () => {
+    serve([hook(A, -10, 50)]);
+    expect(await Promise.all([requestSkyhookRefresh(), requestSkyhookRefresh(), work()])).toEqual([
+      'refreshed',
+      'refreshed',
+      undefined,
+    ]);
+    expect(feedCalls()).toBe(1);
+    expect(await requestSkyhookRefresh()).toBe('refreshed');
+    expect(feedCalls()).toBe(1);
+
+    await age(6);
+    mockedEsiCall.mockRejectedValue(new Error('ESI is down'));
+    expect((await Promise.all([requestSkyhookRefresh(), work()]))[0]).toBe('failed');
+    expect(await requestSkyhookRefresh()).toBe('failed');
+    expect(feedCalls()).toBe(2);
+    // The last good list and its time survive the failure.
+    const near = await skyhooksNear(A, 0);
+    expect(near.skyhooks).toHaveLength(1);
+    expect(near.refreshedAt).not.toBeNull();
+
+    await age(2);
+    serve([]);
+    expect((await Promise.all([requestSkyhookRefresh(), work()]))[0]).toBe('refreshed');
+    expect(feedCalls()).toBe(3);
   });
 
   it('lists skyhooks in range by gate jumps, soonest first, without closed windows', async () => {
