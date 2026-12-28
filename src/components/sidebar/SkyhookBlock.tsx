@@ -183,13 +183,11 @@ function SkyhookRow({ skyhook, now }: { skyhook: NearbySkyhook; now: number }) {
   return (
     <ContextMenu.Root>
       <ContextMenu.Trigger render={<li className="flex flex-col" />}>
-        <div className="flex justify-between gap-2">
-          <span className="truncate">
-            {skyhook.planetName ?? skyhook.systemName}
-            {planetType ? <span className="text-muted-foreground"> · {planetType}</span> : null}
-          </span>
-          <span className="shrink-0 font-mono">{skyhook.jumps}j</span>
-        </div>
+        <span className="truncate">
+          {skyhook.planetName ?? skyhook.systemName}
+          {planetType ? <span className="text-muted-foreground"> · {planetType}</span> : null}
+        </span>
+        <span className="font-mono">{skyhook.jumps}j</span>
         <div className="flex flex-wrap justify-between gap-x-2 text-muted-foreground">
           <span className={open ? 'text-emerald-500' : undefined}>
             {open ? `Open, ${duration(until - now)} left` : `Opens in ${duration(from - now)}`}
